@@ -136,11 +136,10 @@ source, prompt source, seed, `checks`) and `metrics` (per chunk: words, the
 instruction lines it got, `pinned`, `checks_off`, every take's scores,
 `kept_attempt`).
 
-Rest poses are the engine field `extraParams.pinned_frames`: `{ mode: "multi_image", image_urls: [...],
-order: "random" }`, up to 16 https URLs of rest poses of the avatar's frame (the same person in the same shot,
-hands resting in different ways), or `{ mode: "single_image", image_url }` for one. They are pinned in a random
-order, never the same twice in a row, at every chunk cut, every 2.5–5 s pause and the last frame, instead of the
-frame alone. `lipsync` sends the look's saved set (`koi add-rest`) by itself. See SKILL.md, "Rest poses".
+The engine field `extraParams.pinned_frames` (`{ mode: "multi_image", image_urls, order }` or `{ mode:
+"single_image", image_url }`) pins other images in place of the frame at chunk cuts and pauses. `lipsync` doesn't
+send it: every job pins the frame alone (one pose), and the gestures come from `custom_instructions`. See SKILL.md,
+"One pose, gestures as timed instructions".
 
 `extraParams` is an object of raw lipsync-engine fields (snake_case keys), sent to the engine as-is: objects and
 arrays JSON-encoded, everything else as text. It carries every engine option without a typed name here

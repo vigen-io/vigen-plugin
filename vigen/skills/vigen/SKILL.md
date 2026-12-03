@@ -385,41 +385,23 @@ missing or that the user turns down. `lipsync --look <template>-<name>` uses one
 (`{ "1": "garden-storytime-overhead", "2": "garden-storytime-wide" }`, by part number) or `--look` for every
 part. A look's frame needs what a koi frame needs (one person, face and mouth fully visible).
 
-## Rest poses: varied gestures that look natural
+## One pose, gestures as timed instructions
 
-Every few seconds (each chunk cut and each 2.5–5 s pause) the lipsync pins the person back to the frame's
-exact pose. With one frame, every gesture starts from the same hands, so the model repeats the same move
-(the right hand lifting off the left, again and again), and a list of gestures in the prompt doesn't change
-that. Pinning gestures to words instead lands them on time, but every move in or out of a pinned chunk is a
-0.3–0.5 s snap and the hands freeze inside it: dense gesture pins look robotic **[tested, 16:9 desk koi]**.
+Every lipsync pins the frame alone (the koi's, or the look's): one pose. There is no rest-pose set and no
+`pinned_frames` `multi_image` rotation. Variety comes from the timed custom instructions you plan phrase by
+phrase ([references/gestures.md](references/gestures.md)): ordinary timed lines (a point in time for a pose that
+holds, a span for a movement that travels), each landing on its words, with rests in between.
 
-What looked natural: **2–3 rest poses of the same frame, pinned in turn.** Each pause then starts from a
-different resting position, so the free movement between them varies by itself, with nothing forced.
+Every few seconds (each chunk cut and each 2.5–5 s pause) the person is pinned back to the frame's exact pose,
+so every gesture starts from and returns to the frame's hands. Pinned chunks (`pin_chunk`) land a gesture on
+its word, but every move in or out of one is a 0.3–0.5 s snap and the hands freeze inside it: dense gesture
+pins look robotic **[tested, 16:9 desk koi]**. Keep `pin_chunk` for the one moment that must land (a point at
+the viewer on the call to action), with at least a second of free speech around it.
 
-1. **Make the rest poses** with the **image-gen** skill: an edit of the koi's frame (or the look's), one image
-   per pose, the frame as the only reference. Name the current pose and the change, or the model keeps the
-   hands as they are:
-   > Edit this photo: change only the person's arms and hands. In the photo <their hands now, e.g. "his
-   > hands are stacked on top of each other">. Change that: <the new rest, e.g. "his two hands are separated,
-   > each lying flat on the desk in front of its shoulder, with a wide gap between them">. Both hands are
-   > sharp, fully visible, five natural fingers each. Change nothing else: the same person, face, hair and
-   > calm expression with lips gently closed, eyes looking into the lens, the same clothes, seated position,
-   > camera angle, distance and framing, background and lighting. Exactly one person. No text. Photorealistic.
-
-   Good rests: hands apart on the desk or lap; one hand resting, the other out of frame in the lap; fingers
-   loosely laced. All are rests: mouth closed, eyes on the lens, no hand raised mid-gesture. Scale each to the
-   frame's exact size and check it against the frame (same background, same framing) before using it.
-2. **Save them:** `vigen.mjs koi add-rest <koiDir> [--look NAME] --frames a.jpg,b.jpg,c.jpg`. The frame
-   itself is added as the first of the set.
-3. **Every lipsync with that look now uses them** (`koi.json` → `rest`, `restPoses` on each video).
-   `--no-rest` pins the frame alone. Changing the frame (`set-avatar`, `add-look` again) drops the set.
-
-Keep the prompt calm (face, head and one plain line about the hands moving with the speech, no gesture
-menu). Pin a gesture chunk only for the one moment that must land on its word (a point at the viewer on
-the call to action), with at least a second of free speech around it.
+Keep the prompt calm (face, head and one plain line about the hands moving with the speech, no gesture menu).
 
 **Eyes.** Fillers ("um", "uh", "you know", "like", restarts) make the model glance aside, as if searching for
-words, and the next rest pin snaps the eyes back: a fleeting look-away. Write scripts as clean sentences with
+words, and the next pin of the frame snaps the eyes back: a fleeting look-away. Write scripts as clean sentences with
 no fillers (get rhythm from commas and short sentences), and write "the eyes stay on the lens the whole time":
 "the eyes keep coming back to the lens" implies they leave.
 
