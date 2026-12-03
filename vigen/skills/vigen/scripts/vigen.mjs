@@ -18,9 +18,14 @@
 //     T-NAME and lipsynced with --look T-NAME; --avatar adopts an avatar already on the account)
 //   node vigen.mjs koi looks <koiDir> [--template T]
 //     (a template's looks of this koi: saved here, and on the account but not in this folder)
+//   node vigen.mjs koi add-rest <koiDir> [--look NAME] --frames a.jpg,b.jpg,c.jpg
+//     (rest poses of that frame: the same person in the same shot, hands resting in different ways; every
+//     lipsync with that look is then pinned to them in turn, plus the frame itself. Replaces any saved set)
 //   node vigen.mjs lipsync --koi <koiDir> [--look NAME] (--text T | --audio FILE) [--name N]
 //                  [--prompt T | --prompt-file F] [--instructions-file F] [--transcript-file F]
-//                  [--seed N] [--language xx] [--no-wait]
+//                  [--seed N] [--language xx] [--no-rest] [--extra-file F] [--no-wait]
+//     (--extra-file: a JSON object of raw lipsync-engine fields sent as-is, e.g. a field newer than this script)
+//     (the look's rest poses from `koi add-rest` are used when saved; --no-rest pins the frame alone)
 //   node vigen.mjs lipsync --koi <koiDir> --plan <plan.json> [--seed N] [--no-wait]
 //     (segmented video: see references/directing.md for the plan format)
 //   node vigen.mjs timeline <audioFile> [--language xx]
@@ -509,6 +514,43 @@ function avatarFor(koi, koiDir, look) {
   return found.id;
 }
 
+// Rest poses of one frame (the koi's own, or a look's): stills of the same person in the same shot, hands
+// resting in different ways. Lipsync pins them in turn at every chunk cut and pause instead of the frame alone,
+// so gestures don't all start from one identical pose. The frame itself is uploaded as the first of the set.
+async function koiAddRest(koiDir, flags) {
+  const koi = await readKoi(koiDir);
+  const look = flags.look === undefined ? null : slugify(String(flags.look));
+  const target = look ? koi.looks?.[look] : koi.avatar;
+  if (!target?.id) {
+    throw new VigenError(look ? "LOOK_NOT_FOUND" : "KOI_INCOMPLETE", look ? `This koi has no look "${look}"` : "This koi has no avatar", { koiDir });
+  }
+  const frames = String(need(flags, "frames")).split(",").map((f) => f.trim()).filter(Boolean);
+  if (frames.length < 1 || frames.length > 15) throw new VigenError("BAD_ARGS", "--frames takes 1 to 15 images, comma-separated");
+  const own = target.frame && path.join(koiDir, target.frame);
+  if (!own || !existsSync(own)) throw new VigenError("FILE_NOT_FOUND", "The frame of this look isn't saved in the koi folder", { koiDir });
+  const dir = path.join("rest", look ?? "main");
+  await fs.mkdir(path.join(koiDir, dir), { recursive: true });
+  const rest = [];
+  for (const [i, file] of [own, ...frames].entries()) {
+    if (!existsSync(file)) throw new VigenError("FILE_NOT_FOUND", `File not found: ${file}`);
+    const saved = i === 0 ? target.frame : path.join(dir, path.basename(file));
+    if (i > 0 && path.resolve(file) !== path.resolve(koiDir, saved)) await fs.copyFile(file, path.join(koiDir, saved));
+    const asset = await upload(file, "image");
+    rest.push({ file: saved, url: asset.cdnUrl });
+  }
+  const fresh = await readKoi(koiDir);
+  if (look) fresh.looks[look] = { ...fresh.looks[look], rest };
+  else fresh.avatar = { ...fresh.avatar, rest };
+  await writeKoi(koiDir, fresh);
+  return { koiDir, look: look ?? "main", rest };
+}
+
+function restFor(koi, look) {
+  const target = look === undefined ? koi.avatar : koi.looks?.[slugify(String(look))];
+  const urls = (target?.rest ?? []).map((r) => r.url).filter(Boolean);
+  return urls.length >= 2 ? urls : [];
+}
+
 async function koiSetVoice(koiDir, flags) {
   const koi = await readKoi(koiDir);
   const voice = await cloneVoice(koi.name, flags);
@@ -736,10 +778,16 @@ async function concatClips(clips, out) {
 
 function validateInstructions(items, duration) {
   items.forEach((item, i) => {
-    const where = `customInstructions[${i}]`;
+    const where = `custom_instructions[${i}]`;
+    // Items go to the engine as written, in its snake_case (text_hint, pin_chunk, …): a camelCase key would be dropped
+    const camel = Object.keys(item).find((k) => /[A-Z]/.test(k));
+    if (camel) {
+      const snake = camel.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+      throw new VigenError("INVALID_INSTRUCTIONS", `${where}: "${camel}" should be "${snake}" (instruction keys are snake_case)`);
+    }
     if (!item.instruction?.trim()) throw new VigenError("INVALID_INSTRUCTIONS", `${where}: missing instruction`);
     if (item.instruction.length > 1000) throw new VigenError("INVALID_INSTRUCTIONS", `${where}: instruction over 1000 characters`);
-    if (item.textHint && item.textHint.length > 1000) throw new VigenError("INVALID_INSTRUCTIONS", `${where}: textHint over 1000 characters`);
+    if (item.text_hint && item.text_hint.length > 1000) throw new VigenError("INVALID_INSTRUCTIONS", `${where}: text_hint over 1000 characters`);
     const begin = item.timestamp ?? item.start;
     const isMoment = item.timestamp != null;
     if (begin == null || (isMoment && item.start != null) || (!isMoment && item.end == null)) {
@@ -749,18 +797,18 @@ function validateInstructions(items, duration) {
     if (begin < 0 || (duration && begin >= duration)) {
       throw new VigenError("INVALID_INSTRUCTIONS", `${where}: starts at ${begin}s, outside the audio (0–${duration}s)`);
     }
-    // a pinned chunk (pinChunk): its own chunk, cut at start/end, 1–9.375 s, start+end only (references/gestures.md)
-    if (item.pinChunk) {
+    // a pinned chunk (pin_chunk): its own chunk, cut at start/end, 1–9.375 s, start+end only (references/gestures.md)
+    if (item.pin_chunk) {
       if (isMoment) throw new VigenError("INVALID_INSTRUCTIONS", `${where}: a pinned chunk takes start and end, not timestamp`);
       const len = item.end - item.start;
       if (len < 1 || len > 9.375) throw new VigenError("INVALID_INSTRUCTIONS", `${where}: a pinned chunk lasts 1–9.375 s (this one ${len.toFixed(2)} s)`);
     }
   });
-  const pins = items.filter((x) => x.pinChunk).sort((a, b) => a.start - b.start);
+  const pins = items.filter((x) => x.pin_chunk).sort((a, b) => a.start - b.start);
   pins.slice(1).forEach((p, k) => {
     const prev = pins[k];
     if (p.start < prev.end) throw new VigenError("INVALID_INSTRUCTIONS", `pinned chunks overlap: ${prev.start}–${prev.end} and ${p.start}–${p.end}`);
-    if (p.start === prev.end && (p.pinImageUrl ?? null) !== (prev.pinImageUrl ?? null))
+    if (p.start === prev.end && (p.pin_image_url ?? null) !== (prev.pin_image_url ?? null))
       throw new VigenError("INVALID_INSTRUCTIONS", `touching pinned chunks at ${p.start}s must pin the same image`);
   });
 }
@@ -875,7 +923,7 @@ async function audioFromPlan(plan, koi, flags, tmp, planDir) {
       customInstructions.push({
         timestamp: Math.round(Math.min(time, duration - 0.05) * 100) / 100,
         instruction: moment.instruction.trim(),
-        ...(moment.words ? { textHint: String(moment.words) } : {}),
+        ...(moment.words ? { text_hint: String(moment.words) } : {}),
       });
     }
   }
@@ -915,6 +963,8 @@ async function lipsync(flags) {
     ...(seed != null ? { seed } : {}),
     ...(flags.look !== undefined ? { look: slugify(String(flags.look)) } : {}),
   };
+  const restImageUrls = flags["no-rest"] ? [] : restFor(koi, flags.look);
+  if (restImageUrls.length) meta.restPoses = restImageUrls.length;
   let audio;
   let customInstructions;
   let transcript;
@@ -959,15 +1009,31 @@ async function lipsync(flags) {
   }
   if (customInstructions?.length) meta.customInstructions = customInstructions.length;
 
+  let extraFile;
+  if (typeof flags["extra-file"] === "string") {
+    extraFile = JSON.parse(await fs.readFile(flags["extra-file"], "utf8"));
+    if (!extraFile || typeof extraFile !== "object" || Array.isArray(extraFile)) {
+      throw new VigenError("BAD_ARGS", "--extra-file holds a JSON object of engine fields, e.g. { \"pinned_frames\": {…} }");
+    }
+  }
+  // --extra-file wins over what the script sets
+  const extraParams = {
+    ...(customInstructions?.length ? { custom_instructions: customInstructions } : {}),
+    ...(restImageUrls.length
+      ? { pinned_frames: { mode: "multi_image", image_urls: restImageUrls, order: "random" } }
+      : {}),
+    ...extraFile,
+  };
+
   const job = await rpc("createLipSyncJob", {
     id: crypto.randomUUID(),
     avatarId,
     audioId: audio.id,
     name: flags.name ? String(flags.name) : `${koi.name} ${new Date().toISOString().slice(0, 16)}`,
     ...(prompt ? { prompt } : {}),
-    ...(customInstructions?.length ? { customInstructions } : {}),
     ...(transcript?.length ? { transcript } : {}),
     ...(seed != null ? { seed } : {}),
+    ...(Object.keys(extraParams).length ? { extraParams } : {}),
   });
   if (flags["no-wait"]) {
     return { jobId: job.id, status: job.status, audioUrl: audio.cdnUrl, ...meta };
@@ -1098,7 +1164,8 @@ async function main() {
       if (sub === "set-voice") return koiSetVoice(positional[1] || need(flags, "koi"), flags);
       if (sub === "add-look") return koiAddLook(positional[1] || need(flags, "koi"), flags);
       if (sub === "looks") return koiLooks(positional[1] || need(flags, "koi"), flags);
-      throw new VigenError("BAD_ARGS", "koi list | show | create | set-avatar | set-voice | add-look | looks");
+      if (sub === "add-rest") return koiAddRest(positional[1] || need(flags, "koi"), flags);
+      throw new VigenError("BAD_ARGS", "koi list | show | create | set-avatar | set-voice | add-look | looks | add-rest");
     }
     case "lipsync":
       return lipsync(flags);

@@ -170,7 +170,7 @@ come from the real audio, so directions land on their sentences.
    `words`).
 
 `instructions` takes raw API items as an escape hatch: `{timestamp | start+end,
-instruction, textHint?}`.
+instruction, text_hint?}`.
 
 ## Iterating
 

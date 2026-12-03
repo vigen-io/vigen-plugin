@@ -252,6 +252,13 @@ Pick the form that matches your direction:
   take): `vigen.mjs lipsync --koi <koiDir> --text "<script>" --prompt-file <tmp>/prompt.txt`,
   or `--audio <file>` in place of `--text`.
 
+**Start the audio with ~0.4 s of silence.** Frame 0 is always the still photo, so a first word at 0 s is
+spoken on the photo's neutral face and the expression catches up about half a second late. Pad the voice
+(`ffmpeg -i voice.wav -af adelay=400:all=1 voice-lead.wav`) and add 0.4 to every time in the transcript and
+instructions: the face blinks and opens into the expression before the first word **[tested once]**. Do it for
+each part of a long script too; the edit can trim the silence. When you send a transcript, `{{language}}` is
+empty, so write the language into the prompt ("in English") instead of the variable.
+
 Give every generation a new `--seed <n>` and record it; reuse one only to reproduce a take the user picked. `--name "<title>"` sets the video's title.
 The prompt, plan and instructions are checked before any TTS is spent.
 
@@ -326,7 +333,7 @@ koi: a `koi.json` with `"avatar": null`, then `koi set-voice`). Each turn is voi
 on one clock. `part-NN.mp3` (the lipsync audio) holds only the koi's answers, silent during the questions, so the
 koi listens with closed lips; `part-NN.full.mp3` holds both voices and is what the preview, the stand-in and the
 joined `talking.mp4` play. Exact turn times are in `part-NN.turns.json`; the lipsync transcript holds the koi's
-words only. Pin each question as a listening chunk with no `textHint` and `"detectDesync": false`: a hint is sent
+words only. Pin each question as a listening chunk with no `text_hint` and `"detect_desync": false`: a hint is sent
 as `When speaking "<hint>"`, so the question's words there make the koi mouth them.
 
 **One part's gestures need changing:** edit its `part-NN.gestures.json`, delete `part-NN.mp4` and its
@@ -377,6 +384,44 @@ Offer what's there before generating (show the frames: `frame`, or `imageUrl`); 
 missing or that the user turns down. `lipsync --look <template>-<name>` uses one; for parts, `<out>/looks.json`
 (`{ "1": "garden-storytime-overhead", "2": "garden-storytime-wide" }`, by part number) or `--look` for every
 part. A look's frame needs what a koi frame needs (one person, face and mouth fully visible).
+
+## Rest poses: varied gestures that look natural
+
+Every few seconds (each chunk cut and each 2.5–5 s pause) the lipsync pins the person back to the frame's
+exact pose. With one frame, every gesture starts from the same hands, so the model repeats the same move
+(the right hand lifting off the left, again and again), and a list of gestures in the prompt doesn't change
+that. Pinning gestures to words instead lands them on time, but every move in or out of a pinned chunk is a
+0.3–0.5 s snap and the hands freeze inside it: dense gesture pins look robotic **[tested, 16:9 desk koi]**.
+
+What looked natural: **2–3 rest poses of the same frame, pinned in turn.** Each pause then starts from a
+different resting position, so the free movement between them varies by itself, with nothing forced.
+
+1. **Make the rest poses** with the **image-gen** skill: an edit of the koi's frame (or the look's), one image
+   per pose, the frame as the only reference. Name the current pose and the change, or the model keeps the
+   hands as they are:
+   > Edit this photo: change only the person's arms and hands. In the photo <their hands now, e.g. "his
+   > hands are stacked on top of each other">. Change that: <the new rest, e.g. "his two hands are separated,
+   > each lying flat on the desk in front of its shoulder, with a wide gap between them">. Both hands are
+   > sharp, fully visible, five natural fingers each. Change nothing else: the same person, face, hair and
+   > calm expression with lips gently closed, eyes looking into the lens, the same clothes, seated position,
+   > camera angle, distance and framing, background and lighting. Exactly one person. No text. Photorealistic.
+
+   Good rests: hands apart on the desk or lap; one hand resting, the other out of frame in the lap; fingers
+   loosely laced. All are rests: mouth closed, eyes on the lens, no hand raised mid-gesture. Scale each to the
+   frame's exact size and check it against the frame (same background, same framing) before using it.
+2. **Save them:** `vigen.mjs koi add-rest <koiDir> [--look NAME] --frames a.jpg,b.jpg,c.jpg`. The frame
+   itself is added as the first of the set.
+3. **Every lipsync with that look now uses them** (`koi.json` → `rest`, `restPoses` on each video).
+   `--no-rest` pins the frame alone. Changing the frame (`set-avatar`, `add-look` again) drops the set.
+
+Keep the prompt calm (face, head and one plain line about the hands moving with the speech, no gesture
+menu). Pin a gesture chunk only for the one moment that must land on its word (a point at the viewer on
+the call to action), with at least a second of free speech around it.
+
+**Eyes.** Fillers ("um", "uh", "you know", "like", restarts) make the model glance aside, as if searching for
+words, and the next rest pin snaps the eyes back: a fleeting look-away. Write scripts as clean sentences with
+no fillers (get rhythm from commas and short sentences), and write "the eyes stay on the lens the whole time":
+"the eyes keep coming back to the lens" implies they leave.
 
 ## Other commands
 

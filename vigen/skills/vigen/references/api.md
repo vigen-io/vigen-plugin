@@ -94,7 +94,7 @@ languages still clone, but auto-detect transcription may be weaker.
 
 | method | input | result |
 |---|---|---|
-| `createLipSyncJob` | `{ id: <new UUID>, avatarId, audioId, name?, prompt?, customInstructions?, transcript?, seed? }` | Job `{ id, status: "pending", prompt?, customInstructions?, transcript?, seed?, ... }` |
+| `createLipSyncJob` | `{ id: <new UUID>, avatarId, audioId, name?, prompt?, transcript?, seed?, extraParams? }` | Job `{ id, status: "pending", prompt?, transcript?, seed?, extraParams?, ... }` |
 | `getLipSyncJob` | `{ jobId }`, mappings `{ output: 1 }` | Job `{ status, progress, error?, output?: { cdnUrl }, render? }` |
 
 `prompt` is a lipsync prompt template filled in per chunk of up to 10 seconds: it
@@ -102,24 +102,27 @@ must contain `{{text}}`, may use `{{language}}`, and is at most 6000
 characters. Any other `{{…}}` gives `INVALID_PROMPT`. Without it, the default
 prompt is used. See prompting.md.
 
-`customInstructions` is a list of `{ timestamp | start + end, instruction,
-textHint?, pinChunk?, pinImageUrl?, detectFlicker?, detectDesync?, detectGlitches? }`:
+Timed instructions are the engine field `extraParams.custom_instructions`: a list of `{ timestamp | start + end,
+instruction, text_hint?, pin_chunk?, pin_image_url?, detect_flicker?, detect_desync?, detect_glitches? }`
+(snake_case, as the engine takes them). Plans and `--instructions-file` use exactly these items; `lipsync`
+checks them and sends them as written.
 - times are in seconds from the start of the audio;
-- `instruction` and `textHint` are at most 1000 characters each;
+- `instruction` and `text_hint` are at most 1000 characters each;
 - each item must start before the audio ends.
 
 Each one is appended to the prompt of every chunk it falls in, except a
-**pinned chunk**: a range with `pinChunk: true` is rendered as its own chunk,
+**pinned chunk**: a range with `pin_chunk: true` is rendered as its own chunk,
 cut exactly at `start` and `end`, and its instruction is that whole chunk's
-(sent as `When speaking "<textHint>": <instruction>`). Its first and last frame
-are pinned to the avatar's image (or to `pinImageUrl`: the same person in the
+(sent as `When speaking "<text_hint>": <instruction>`). Its first and last frame
+are pinned to the avatar's image (or to `pin_image_url`: the same person in the
 same shot, in the pose the moment starts and ends in), with no pin inside it.
 A pinned range lasts 1–9.375 s; pinned ranges must not overlap, and touching
 ones must pin the same image. With your own `prompt`, the pinned instruction is
 added on its own line after it, so keep gesture wording that would contradict
-it out of the prompt. Malformed items give `INVALID_INSTRUCTIONS`.
+it out of the prompt. `lipsync` stops on malformed items with `INVALID_INSTRUCTIONS` before uploading anything;
+the API doesn't check them, so a malformed list sent another way makes the job fail.
 
-`detectFlicker`, `detectDesync` and `detectGlitches` set to `false` on an item
+`detect_flicker`, `detect_desync` and `detect_glitches` set to `false` on an item
 turn that check (and its re-renders) off for the chunks the item goes to; only
 `false` has an effect.
 
@@ -132,6 +135,19 @@ gets exactly these words; `{{language}}` is then empty.
 source, prompt source, seed, `checks`) and `metrics` (per chunk: words, the
 instruction lines it got, `pinned`, `checks_off`, every take's scores,
 `kept_attempt`).
+
+Rest poses are the engine field `extraParams.pinned_frames`: `{ mode: "multi_image", image_urls: [...],
+order: "random" }`, up to 16 https URLs of rest poses of the avatar's frame (the same person in the same shot,
+hands resting in different ways), or `{ mode: "single_image", image_url }` for one. They are pinned in a random
+order, never the same twice in a row, at every chunk cut, every 2.5–5 s pause and the last frame, instead of the
+frame alone. `lipsync` sends the look's saved set (`koi add-rest`) by itself. See SKILL.md, "Rest poses".
+
+`extraParams` is an object of raw lipsync-engine fields (snake_case keys), sent to the engine as-is: objects and
+arrays JSON-encoded, everything else as text. It carries every engine option without a typed name here
+(`custom_instructions`, `pinned_frames`, and any newer field), and it wins over the typed fields on a clash. `model`, `image_url`, `audio_url` and `priority` can't be set; at most 50
+keys and 100 KB (`INVALID_EXTRA_PARAMS` otherwise). The engine itself rejects fields it doesn't know, and the job
+then fails. `lipsync --extra-file F` adds fields of your own; they win over the `custom_instructions` and
+`pinned_frames` the script builds.
 
 `seed` is an integer (42 when unset); the same inputs and seed give the same
 take (`INVALID_SEED` otherwise). **Give every generation a new seed**, and

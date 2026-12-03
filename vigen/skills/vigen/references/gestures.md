@@ -222,13 +222,13 @@ Before sending, check that:
 
 **A gesture that must happen goes in a pinned chunk** **[Vigen docs]**. A timed
 line inside a longer chunk is often ignored, and the photo's pose pulls the
-hands back every few seconds (section 5). A range with `"pinChunk": true` is
+hands back every few seconds (section 5). A range with `"pin_chunk": true` is
 rendered as its own chunk: cut exactly at its `start` and `end`, its instruction
 the whole chunk's, the first and last frame pinned to the photo and no pin
 inside it.
 
 ```json
-{ "start": 0, "end": 3.06, "pinChunk": true, "textHint": "Đây là một miếng gà rán kỳ diệu. Khi thả nó từ trên cao xuống", "instruction": "On \"Đây là một miếng gà rán\" the speaker's right hand rises from the desk to shoulder height with the index finger pointing straight up, and holds there through \"kỳ diệu\". On \"thả nó từ trên cao xuống\" the hand opens, palm down, and lowers slowly and steadily all the way to the desk." }
+{ "start": 0, "end": 3.06, "pin_chunk": true, "text_hint": "Đây là một miếng gà rán kỳ diệu. Khi thả nó từ trên cao xuống", "instruction": "On \"Đây là một miếng gà rán\" the speaker's right hand rises from the desk to shoulder height with the index finger pointing straight up, and holds there through \"kỳ diệu\". On \"thả nó từ trên cao xuống\" the hand opens, palm down, and lowers slowly and steadily all the way to the desk." }
 ```
 
 **Lay the chunks out like this** (the first try broke all of these and the hands
@@ -260,14 +260,14 @@ barely moved **[tested once]**):
   is added after your template and a rest line contradicts it.
 - 1–9.375 s each; pinned ranges must not overlap; touching ones pin the same
   image. Don't write "then returns to rest": the last frame already does it.
-- `pinImageUrl` pins a different image on the chunk's first and last frame
+- `pin_image_url` pins a different image on the chunk's first and last frame
   (the same person in the same shot, in the pose the moment starts and ends
   in, e.g. holding up a product); the chunks before and after move into and
   out of it.
-- `detectFlicker`, `detectDesync` or `detectGlitches: false` on an item turn
+- `detect_flicker`, `detect_desync` or `detect_glitches: false` on an item turn
   that check off for its chunks. Use one when a check would fail the chunk on
   purpose (a generated effect, a stretch with no lip-sync), or when the
-  report below shows gestures being rendered away. Never turn `detectDesync`
+  report below shows gestures being rendered away. Never turn `detect_desync`
   off to get a flagged chunk through: the flag means the mouth isn't
   following the words. Fix the instruction (see "Iterating").
 - Face-only beats and tone changes stay ordinary ranges (below).
@@ -279,7 +279,7 @@ the prompt of the chunk it falls in. There are two kinds:
   `During 1.71 to 3.34 seconds: …`:
 
   ```json
-  { "start": 1.71, "end": 3.34, "textHint": "thả nó từ trên cao xuống", "instruction": "On \"thả\" the speaker's right hand, open with the palm down, lifts to shoulder height; on \"từ trên cao xuống\" it lowers slowly and steadily all the way down to the desk, as if letting something fall into water. It goes down once and stays at rest." }
+  { "start": 1.71, "end": 3.34, "text_hint": "thả nó từ trên cao xuống", "instruction": "On \"thả\" the speaker's right hand, open with the palm down, lifts to shoulder height; on \"từ trên cao xuống\" it lowers slowly and steadily all the way down to the desk, as if letting something fall into water. It goes down once and stays at rest." }
   ```
 
   `start` is just before the first word it covers (about 0.1 s before),
@@ -288,13 +288,13 @@ the prompt of the chunk it falls in. There are two kinds:
   as `At 0.01 seconds, when speaking "…": …`:
 
   ```json
-  { "timestamp": 0.01, "textHint": "Đây là một miếng gà rán", "instruction": "The speaker's right hand lifts from the clasped rest to shoulder height, index finger extended and pointing straight up toward the space above the head, held briefly with lifted brows, then returns to rest with the hands clasped on the desk." }
+  { "timestamp": 0.01, "text_hint": "Đây là một miếng gà rán", "instruction": "The speaker's right hand lifts from the clasped rest to shoulder height, index finger extended and pointing straight up toward the space above the head, held briefly with lifted brows, then returns to rest with the hands clasped on the desk." }
   ```
 
   `timestamp` is when the words start, in seconds of this audio. The model aims for
   it but doesn't hit it to the frame.
 
-`textHint` is the exact words, in the script's language. A change of tone
+`text_hint` is the exact words, in the script's language. A change of tone
 over a longer stretch is a span too (segment directions,
 [directing.md](directing.md)). Spans shouldn't overlap another gesture.
 

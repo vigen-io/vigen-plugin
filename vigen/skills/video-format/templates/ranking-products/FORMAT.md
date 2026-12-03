@@ -53,7 +53,7 @@ sheets at 6–8 s).
   follows the confirmation at once. The host sits ≈ 1 dB under the koi.
 - **Gestures**: on a guess, thinking (a hand to the chin, a finger raised, a squint up), then delighted on the
   confirmation (a laugh, a clap, a fist). Each host line is a **pinned listening chunk** with lips closed and
-  still, `"detectDesync": false` and **no `textHint`** (verdict-board § 0b explains why). The eyes stay on the
+  still, `"detect_desync": false` and **no `text_hint`** (verdict-board § 0b explains why). The eyes stay on the
   lens throughout.
 
 ## 0c. The presenter's acting: big, between every line

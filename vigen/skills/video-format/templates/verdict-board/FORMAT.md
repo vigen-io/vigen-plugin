@@ -55,7 +55,7 @@ not the koi's voice again).
 - **Gestures**: a pinned gesture on each verdict, from just before the answer to its first pause after
   ~2.5 s. Each question is a **pinned listening chunk** that touches the answer's pin ("silent, listening to the
   person beside the camera: the lips stay closed and still the whole time, one small slow nod"), with
-  `"detectDesync": false` (there is no speech to sync) and **no `textHint`**: Vigen sends a hint as
+  `"detect_desync": false` (there is no speech to sync) and **no `text_hint`**: Vigen sends a hint as
   `When speaking "<hint>": …`, so the question's words as a hint made the koi mouth the question (a take where
   she talked through "Bôi kem chống nắng khi ở trong nhà?"). The prompt keeps the eyes on the interviewer, not the lens, and lets the
   hands move off the table while talking.
