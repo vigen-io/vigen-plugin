@@ -1,0 +1,58 @@
+<!-- Stage: the brand background with things set on it — 9:16 clips (the result, a before/after), screenshots, a
+     price card, a folder — and a short header line with one accent word ("The **entire process**", "And the
+     **cost?**"). Items pop/blur in on their words, side by side, centred as a row; one item can be marked
+     (the others dim). Measured at 1920×1080: a 9:16 item ≈ 390×690 with radius 18 and a 2 px light rim plus a
+     dark shadow, gap ≈ 240 px between items; header Inter 500 ≈ 46 px, at y ≈ 0.09 (centred, or right-aligned
+     at x ≈ 0.83 when the items sit left); a caption under an item Inter 600 ≈ 22 px.
+
+     Copy into the project's cards/, set HEADER (words with at, hi = accent) and ITEMS (src: an IMAGE in assets/,
+     w/h, at, label?, mark?). A clip that must PLAY goes on top as its own shots panel (src: the video, layout
+     "over", rect = the item's box, in "pop"): media inside a card is framework-owned only when it is static. Place it with the shots layout "full", in "rise" (from the presenter)
+     or "blur" (from another full scene), out "reveal" (to the presenter) or "blur". -->
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/fonts/Inter.ttf"); }
+  .sg-root { position: absolute; inset: 0; font-family: "Inter"; color: #F4F1EC;
+    background: linear-gradient(180deg, #000208 0%, rgba(0,2,8,0) 32%),
+      repeating-linear-gradient(90deg, rgba(255,214,180,0) 0 52px, rgba(255,214,180,0.11) 52px 54px),
+      linear-gradient(180deg, #000208 0%, #01030a 40%, #0a0a0d 65%, #26190f 79%, #4c2714 88%, #7e3d18 100%); }
+  .sg-head { position: absolute; left: 0; width: 1920px; top: 70px; text-align: center; font-size: 46px; font-weight: 500; letter-spacing: -0.015em; }
+  .sg-head .w { display: inline-block; opacity: 0; margin: 0 0.11em; }
+  .sg-head .w.hi { color: #FCA458; font-weight: 700; }
+  .sg-item { position: absolute; opacity: 0; border-radius: 18px; overflow: hidden; background: #111;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.18), 0 30px 60px rgba(0,0,0,0.55); }
+  .sg-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .sg-cap { position: absolute; text-align: center; font-size: 22px; font-weight: 600; opacity: 0; }
+</style>
+<div class="sg-root" id="sg-root"><div class="sg-head" id="sg-head"></div></div>
+<script>
+  // ── edit these (video seconds) ──
+  const HEADER = [{ text: "The", at: S + 0.1 }, { text: "entire", at: S + 0.3, hi: true }, { text: "process", at: S + 0.5, hi: true }];
+  const ITEMS = [
+    { src: "assets/media/raw.jpg", w: 390, h: 690, at: S + 0.6, label: "Raw" },
+    { src: "assets/media/final.jpg", w: 390, h: 690, at: S + 1.6, label: "Final", mark: S + 2.4 },
+  ];
+  const GAP = 240, MID = 600; // the row's vertical centre
+
+  const q = (s) => CARD + " " + s;
+  const root = document.querySelector(q("#sg-root"));
+  document.querySelector(q("#sg-head")).innerHTML = HEADER.map((w, i) => `<span class="w${w.hi ? " hi" : ""}" id="sg-w${i}">${w.text}</span>`).join("");
+  const rowW = ITEMS.reduce((a, it) => a + it.w, 0) + GAP * (ITEMS.length - 1);
+  let x = (1920 - rowW) / 2;
+  ITEMS.forEach((it, i) => {
+    const y = MID - it.h / 2;
+    const media = `<img src="${it.src}" alt="" />`;
+    root.insertAdjacentHTML("beforeend", `<div class="sg-item" id="sg-i${i}" style="left:${x}px;top:${y}px;width:${it.w}px;height:${it.h}px">${media}</div>`
+      + (it.label ? `<div class="sg-cap" id="sg-c${i}" style="left:${x}px;width:${it.w}px;top:${y + it.h + 22}px">${it.label}</div>` : ""));
+    x += it.w + GAP;
+  });
+  HEADER.forEach((w, i) => tl.fromTo(q(`#sg-w${i}`), { opacity: 0, y: 10, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.28, ease: "power2.out", immediateRender: false }, w.at));
+  ITEMS.forEach((it, i) => {
+    tl.fromTo(q(`#sg-i${i}`), { opacity: 0, scale: 0.88, filter: "blur(14px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.42, ease: "expo.out", immediateRender: false }, it.at);
+    if (it.label) tl.fromTo(q(`#sg-c${i}`), { opacity: 0 }, { opacity: 1, duration: 0.3, immediateRender: false }, it.at + 0.15);
+    // a marked item stays bright and grows a little; the others dim
+    if (it.mark) {
+      tl.to(q(`#sg-i${i}`), { scale: 1.06, duration: 0.35, ease: "power2.out" }, it.mark);
+      ITEMS.forEach((o, k) => k !== i && tl.to(q(`#sg-i${k}`), { opacity: 0.35, duration: 0.35 }, it.mark));
+    }
+  });
+</script>

@@ -1,0 +1,77 @@
+<!--
+  ui-demo screen: "Plan your edit", the page Claude builds from the transcript (dark theme, 1280×800). Not a real
+  app: the story's own tool, so its look is invented in the reference's spirit (dark rows, pill options, a red
+  focus ring on the box being written in, the line's clip on the right).
+  Rows: one per script line, each with the line, five options (A-roll, Full screen, On-screen, B-roll, Split
+  screen + "You decide"), a vision box, "Slow zoom here" note, and a thumbnail.
+
+  Targets (data-ui):
+    title  bar  seg1 (the first segment: the hook)
+    row1 … row6   line1 … line6   oN-aroll oN-full oN-on oN-broll oN-split (+ "-on": the selected pill, data-off)
+    boxN (vision field)  boxN-focus (red focus ring, data-off)  thumbN   page (scroll target: header + rows)
+-->
+<style>
+  .fr { position: relative; width: 1520px; height: 980px; display: flex; align-items: center; justify-content: center; background: transparent; }
+  .pp { border-radius: 16px; box-shadow: 0 30px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08); }
+  .pp { position: relative; width: 1280px; height: 800px; background: #17171A; color: #EDEBE7; font-size: 14px; overflow: hidden; }
+  .pg { position: absolute; left: 0; top: 0; width: 1280px; height: 2000px; }
+  .hd { padding: 34px 48px 0; }
+  .hd h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; }
+  .hd h1 i { color: #FCA458; font-style: italic; }
+  .hd p { color: #8E8C88; margin-top: 6px; font-size: 14px; }
+  .bar { display: flex; height: 10px; margin: 18px 48px 0; border-radius: 5px; overflow: hidden; gap: 2px; }
+  .bar i { flex: 1; background: #3A3A40; }
+  .bar i.f { background: #5B8DEF; } .bar i.o { background: #F0B44C; } .bar i.b { background: #9A7BE0; }
+  .rows { position: absolute; left: 48px; right: 48px; top: 150px; }
+  .row { position: relative; display: flex; gap: 28px; padding: 18px 0; border-top: 1px solid #2A2A2F; height: 210px; }
+  .ln { width: 270px; flex: none; font-size: 17px; font-weight: 600; line-height: 1.35; color: #EDEBE7; }
+  .ln small { display: block; margin-top: 8px; color: #6E6C68; font-weight: 400; font-size: 12px; }
+  .mid { flex: 1; }
+  .ops { display: flex; flex-wrap: wrap; gap: 8px; }
+  .op { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 14px; background: #24242A; color: #B7B4AF; font-size: 13px; }
+  .op::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5E5C59; }
+  .sel.sel-f { background: #2F64D8; color: #fff; } .sel.sel-f::before { background: #fff; }
+  .sel.sel-o { background: #E3A33A; color: #1a1a1a; } .sel.sel-o::before { background: #1a1a1a; }
+  .sel.sel-s { background: #7E5FD0; color: #fff; } .sel.sel-s::before { background: #fff; }
+  .yd { margin-top: 8px; color: #6E6C68; font-size: 12px; }
+  .box { margin-top: 12px; height: 70px; overflow: hidden; border-radius: 10px; background: #1F1F24; border: 2px solid #34343A; padding: 10px 14px; font-size: 15px; line-height: 1.4; color: #EDEBE7; }
+  .box.focus { border-color: #E5484D; box-shadow: 0 0 0 3px rgba(229,72,77,0.18); }
+  .note { margin-top: 10px; color: #B7B4AF; font-size: 13px; font-weight: 600; }
+  .th { width: 96px; height: 170px; flex: none; border-radius: 10px; background: linear-gradient(180deg, #4a2a22, #1d1412); border: 1px solid #3a3a40; position: relative; overflow: hidden; }
+  .th img { width: 96px; height: 170px; object-fit: cover; display: block; }
+  .th .pl { position: absolute; right: 8px; bottom: 8px; width: 22px; height: 22px; border-radius: 50%; background: #EDEBE7; }
+  .op { position: relative; }
+  .op .sel { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 14px; }
+  .op .sel::before { content: ""; width: 7px; height: 7px; border-radius: 50%; }
+  .mid { position: relative; }
+  .bxw { position: relative; margin-top: 12px; } .bxw .box { margin-top: 0; }
+  .boxf { position: absolute; inset: 0; box-sizing: border-box; border-radius: 10px; border: 2px solid #E5484D; box-shadow: 0 0 0 3px rgba(229,72,77,0.18); pointer-events: none; }
+</style>
+<div class="fr">
+<div class="pp">
+ <div class="pg" data-ui="page">
+  <div class="hd" data-ui="title"><h1>Plan your <i>edit</i></h1><p>Every line of the script. Pick what happens on screen, then write what you see.</p></div>
+  <div class="bar" data-ui="bar"><i data-ui="seg1"></i><i class="f"></i><i></i><i class="o"></i><i class="f"></i><i></i><i class="f"></i><i class="b"></i><i></i><i class="o"></i><i></i><i class="f"></i><i class="f"></i><i></i><i class="o"></i><i></i></div>
+  <div class="rows" data-ui="rows">
+    <div class="row" data-ui="row1"><div class="ln" data-ui="line1">The reason you can't post every day isn't a lack of time.<small>Line 2 · 0:03</small></div>
+      <div class="mid"><div class="ops"><span class="op" data-ui="o1-aroll">A-roll only<span class="sel sel-f" data-ui="o1-aroll-on" data-off>A-roll only</span></span><span class="op" data-ui="o1-full">Full screen<span class="sel sel-f" data-ui="o1-full-on" data-off>Full screen</span></span><span class="op" data-ui="o1-on">On-screen<span class="sel sel-o" data-ui="o1-on-on" data-off>On-screen</span></span><span class="op" data-ui="o1-broll">B-roll<span class="sel sel-f" data-ui="o1-broll-on" data-off>B-roll</span></span><span class="op" data-ui="o1-split">Split screen<span class="sel sel-s" data-ui="o1-split-on" data-off>Split screen</span></span></div><div class="yd">○ You decide</div>
+        <div class="bxw"><div class="box" data-ui="box1"></div><div class="boxf" data-ui="box1-focus" data-off></div></div><div class="note">Slow zoom here</div></div><div class="th" data-ui="thumb1"><img src="assets/media/scene-1.png" width="96" height="170" alt="" /><i class="pl"></i></div></div>
+    <div class="row" data-ui="row2"><div class="ln" data-ui="line2">Most people think posting every day means filming from scratch.<small>Line 3 · 0:07</small></div>
+      <div class="mid"><div class="ops"><span class="op" data-ui="o2-aroll">A-roll only<span class="sel sel-f" data-ui="o2-aroll-on" data-off>A-roll only</span></span><span class="op" data-ui="o2-full">Full screen<span class="sel sel-f" data-ui="o2-full-on" data-off>Full screen</span></span><span class="op" data-ui="o2-on">On-screen<span class="sel sel-o" data-ui="o2-on-on" data-off>On-screen</span></span><span class="op" data-ui="o2-broll">B-roll<span class="sel sel-f" data-ui="o2-broll-on" data-off>B-roll</span></span><span class="op" data-ui="o2-split">Split screen<span class="sel sel-s" data-ui="o2-split-on" data-off>Split screen</span></span></div><div class="yd">○ You decide</div>
+        <div class="bxw"><div class="box" data-ui="box2"></div><div class="boxf" data-ui="box2-focus" data-off></div></div><div class="note">Slow zoom here</div></div><div class="th" data-ui="thumb2"><img src="assets/media/scene-2.png" width="96" height="170" alt="" /><i class="pl"></i></div></div>
+    <div class="row" data-ui="row3"><div class="ln" data-ui="line3">They come up with ideas, write new scripts, and spend hours filming.<small>Line 4 · 0:11</small></div>
+      <div class="mid"><div class="ops"><span class="op" data-ui="o3-aroll">A-roll only<span class="sel sel-f" data-ui="o3-aroll-on" data-off>A-roll only</span></span><span class="op" data-ui="o3-full">Full screen<span class="sel sel-f" data-ui="o3-full-on" data-off>Full screen</span></span><span class="op" data-ui="o3-on">On-screen<span class="sel sel-o" data-ui="o3-on-on" data-off>On-screen</span></span><span class="op" data-ui="o3-broll">B-roll<span class="sel sel-f" data-ui="o3-broll-on" data-off>B-roll</span></span><span class="op" data-ui="o3-split">Split screen<span class="sel sel-s" data-ui="o3-split-on" data-off>Split screen</span></span></div><div class="yd">○ You decide</div>
+        <div class="bxw"><div class="box" data-ui="box3"></div><div class="boxf" data-ui="box3-focus" data-off></div></div><div class="note">Slow zoom here</div></div><div class="th" data-ui="thumb3"><img src="assets/media/scene-3.png" width="96" height="170" alt="" /><i class="pl"></i></div></div>
+    <div class="row" data-ui="row4"><div class="ln" data-ui="line4">All the videos you've recorded are a month of content.<small>Line 6 · 0:19</small></div>
+      <div class="mid"><div class="ops"><span class="op" data-ui="o4-aroll">A-roll only<span class="sel sel-f" data-ui="o4-aroll-on" data-off>A-roll only</span></span><span class="op" data-ui="o4-full">Full screen<span class="sel sel-f" data-ui="o4-full-on" data-off>Full screen</span></span><span class="op" data-ui="o4-on">On-screen<span class="sel sel-o" data-ui="o4-on-on" data-off>On-screen</span></span><span class="op" data-ui="o4-broll">B-roll<span class="sel sel-f" data-ui="o4-broll-on" data-off>B-roll</span></span><span class="op" data-ui="o4-split">Split screen<span class="sel sel-s" data-ui="o4-split-on" data-off>Split screen</span></span></div><div class="yd">○ You decide</div>
+        <div class="bxw"><div class="box" data-ui="box4"></div><div class="boxf" data-ui="box4-focus" data-off></div></div><div class="note">Slow zoom here</div></div><div class="th" data-ui="thumb4"><img src="assets/media/scene-4.png" width="96" height="170" alt="" /><i class="pl"></i></div></div>
+    <div class="row" data-ui="row5"><div class="ln" data-ui="line5">Go to your channel and sort your videos by popular.<small>Line 8 · 0:26</small></div>
+      <div class="mid"><div class="ops"><span class="op" data-ui="o5-aroll">A-roll only<span class="sel sel-f" data-ui="o5-aroll-on" data-off>A-roll only</span></span><span class="op" data-ui="o5-full">Full screen<span class="sel sel-f" data-ui="o5-full-on" data-off>Full screen</span></span><span class="op" data-ui="o5-on">On-screen<span class="sel sel-o" data-ui="o5-on-on" data-off>On-screen</span></span><span class="op" data-ui="o5-broll">B-roll<span class="sel sel-f" data-ui="o5-broll-on" data-off>B-roll</span></span><span class="op" data-ui="o5-split">Split screen<span class="sel sel-s" data-ui="o5-split-on" data-off>Split screen</span></span></div><div class="yd">○ You decide</div>
+        <div class="bxw"><div class="box" data-ui="box5"></div><div class="boxf" data-ui="box5-focus" data-off></div></div><div class="note">Slow zoom here</div></div><div class="th" data-ui="thumb5"><img src="assets/media/scene-5.png" width="96" height="170" alt="" /><i class="pl"></i></div></div>
+    <div class="row" data-ui="row6"><div class="ln" data-ui="line6">Step three: cut each moment and post it as its own Reel.<small>Line 11 · 0:38</small></div>
+      <div class="mid"><div class="ops"><span class="op" data-ui="o6-aroll">A-roll only<span class="sel sel-f" data-ui="o6-aroll-on" data-off>A-roll only</span></span><span class="op" data-ui="o6-full">Full screen<span class="sel sel-f" data-ui="o6-full-on" data-off>Full screen</span></span><span class="op" data-ui="o6-on">On-screen<span class="sel sel-o" data-ui="o6-on-on" data-off>On-screen</span></span><span class="op" data-ui="o6-broll">B-roll<span class="sel sel-f" data-ui="o6-broll-on" data-off>B-roll</span></span><span class="op" data-ui="o6-split">Split screen<span class="sel sel-s" data-ui="o6-split-on" data-off>Split screen</span></span></div><div class="yd">○ You decide</div>
+        <div class="bxw"><div class="box" data-ui="box6"></div><div class="boxf" data-ui="box6-focus" data-off></div></div><div class="note">Slow zoom here</div></div><div class="th" data-ui="thumb6"><img src="assets/media/scene-6.png" width="96" height="170" alt="" /><i class="pl"></i></div></div>
+  </div>
+</div>
+</div>
+</div>

@@ -41,7 +41,7 @@ const highlights = phrases("highlights.json"), emphasis = phrases("emphasis.json
 // lead: how far a chunk appears ahead of its first word. Shown exactly on the word, one-word subtitles read as
 // late (the eye needs a beat to take the word in), so fast templates lead by ~0.12 s
 const C = fmt.captions || {}, chunk = { maxWords: 4, maxChars: 20, minDur: 0.45, lead: 0.02, ...(C.chunk || {}) };
-const tops = { presenter: 0.69, behind: 0.69, card: 0.69, split: 0.455, full: 0.74, ...(C.top || {}) };
+const tops = { presenter: 0.69, behind: 0.69, card: 0.69, split: 0.455, full: 0.74, side: 0.69, ...(C.top || {}) };
 const r3 = (x) => Math.round(x * 1000) / 1000;
 // which sentence each word is in, and whether that sentence is a question
 let sid = 0;

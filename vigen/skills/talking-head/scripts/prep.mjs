@@ -2,7 +2,9 @@
 // A talking-head clip (or several takes in a row) -> the layers an edit needs, in a HyperFrames project.
 //
 //   node <skill>/scripts/prep.mjs <project> --video take.mp4 [--video take2.mp4 …] --script script.txt
-//        [--seams 31.4,62.0 | --seams-from parts.json] [--lang vi] [--model medium] [--canvas 1080x1920]
+//        [--seams 31.4,62.0 | --seams-from parts.json] [--lang vi] [--model medium] [--canvas 1080x1920] [--no-matte]
+//   --no-matte: skip the presenter matte (minutes per minute of video) for formats whose graphics all sit in
+//   front of the presenter (shots layouts full / split / side / over); behind and card need it
 //   node <skill>/scripts/prep.mjs <project>          rerun: redo only what is missing or out of date
 //
 // Writes, each step cached:
@@ -84,7 +86,8 @@ async function main() {
   const meta = await probe(plate);
   const [cw, ch] = String(args.canvas || "").match(/^(\d+)x(\d+)$/)?.slice(1).map(Number)
     || (info.width ? [info.width, info.height] : meta.video.height >= meta.video.width ? [1080, 1920] : [1920, 1080]);
-  Object.assign(info, { plate: "assets/talking.mp4", cutout: "assets/talking_cutout.webm", voice: "assets/voice.m4a",
+  if (args["no-matte"]) info.noMatte = true;
+  Object.assign(info, { plate: "assets/talking.mp4", cutout: info.noMatte ? null : "assets/talking_cutout.webm", voice: "assets/voice.m4a",
     duration: f3(meta.duration), width: cw, height: ch, seams: info.seams || [] });
   writeJson(infoPath, info);
 
@@ -110,7 +113,7 @@ async function main() {
 
   // ── 4. Matte ──────────────────────────────────────────────────────────────
   const cutout = path.join(assets, "talking_cutout.webm");
-  if (!fs.existsSync(cutout)) {
+  if (!info.noMatte && !fs.existsSync(cutout)) {
     log("matting the presenter (minutes)…");
     await removeBackground(plate, cutout, { quality: "best" });
   }

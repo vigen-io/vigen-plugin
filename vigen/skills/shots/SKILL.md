@@ -1,6 +1,6 @@
 ---
 name: shots
-description: Camera and transitions for a talking-head edit in HyperFrames — punch-ins centred on the face, cuts vs eases, an intro push-in, panels of media or cards in five layouts (behind the presenter, a card on a brand background, split screen, full frame, a transparent layer over the shot) with whip/drop/lift/white/fade/pop/leak/paper transitions, a B&W grade, and warm light-leak flashes — written from a shots.json into the stage composition. Recipe cards for each move (what it does, its timing, the sound it pairs with); how often to use each is the template's call. Use when a talking-head video needs camera moves, b-roll/graphics panels, transitions or flashes, or to fix how one of those looks or lands.
+description: Camera and transitions for a talking-head edit in HyperFrames — punch-ins centred on the face, cuts vs eases, an intro push-in, panels of media or cards in six layouts (behind the presenter, a card on a brand background, a side card, split screen, full frame, a transparent layer over the shot) with whip/drop/lift/white/fade/pop/leak/paper/rise/reveal transitions, a picture-in-picture of the live take, a B&W grade, and warm light-leak flashes — written from a shots.json into the stage composition. Recipe cards for each move (what it does, its timing, the sound it pairs with); how often to use each is the template's call. Use when a talking-head video needs camera moves, b-roll/graphics panels, transitions or flashes, or to fix how one of those looks or lands.
 ---
 
 # Shots — camera, panels, transitions, flashes
@@ -71,7 +71,10 @@ shots.json) supplies defaults, found from `"format"` in shots.json or the projec
 - `presenter` on a panel (a name in `presenters`, or the object itself): the cutout alone is moved, scaled,
   outlined like a sticker or cut down to the head for the panel's stay, the panels staying put
   (`references/layouts.md` § Presenter placements). Mostly with `card` on a full-frame `brand.card`.
-- `in`: `cut | whip | drop | fade | pop | white | swing | leak`. `out`: `cut | whip | lift | fade | shrink | white | leak`.
+- `side`: a card on the right while the camera eases the presenter left under a dark shade (`references/layouts.md`).
+- `ring`: a CSS colour (+ `ringWidth`, default 5): an outline marking the panel that matters, e.g. the live frame in a row of thumbnails.
+- `in`: `cut | whip | drop | fade | pop | white | swing | leak | paper | rise | blur | pip`. `out`: `cut | whip | lift | fade | shrink | white | leak | blur | reveal | pip`.
+- `pip: true` on a `full` panel: a picture-in-picture of the live take in the template's `shots.pip` box (`references/layouts.md` § Rules every template gets).
 - `blur` on a panel (`true`, or `{ "pad": [190, 65], "feather": 40, "grade": "soft" }`): the take itself,
   defocused, fills a soft-edged box `pad` px (x, y) around the panel for its stay, the presenter blurred with
   it: a product shot laid on the chest reads as a card on frosted glass (`references/panel-transitions.md`).
@@ -84,7 +87,7 @@ shots.json) supplies defaults, found from `"format"` in shots.json or the projec
 | `layouts.md` | behind / card / split / full: geometry, brand background, the presenter's place in each |
 | `camera.md` | wide / punch / tight, cut vs ease, one move at a time |
 | `seam-cut.md` | hiding the pose jump where takes join |
-| `panel-transitions.md` | swap in place vs slide; cut, whip, drop/lift, white, fade, pop, shrink; the B&W and blur grades; hold & breathe |
+| `panel-transitions.md` | swap in place vs slide; cut, whip, drop/lift, white, fade, pop, shrink; the B&W and blur grades; rise, reveal, blur, pip; hold & breathe |
 | `light-leak.md` | the warm flash: what it marks, swaps under it |
 | `intro-hook.md` | the opening push-in that lands on the first flash (picture side; sound skill does the audio) |
 

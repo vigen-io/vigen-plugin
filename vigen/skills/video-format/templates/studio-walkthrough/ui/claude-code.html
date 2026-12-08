@@ -1,0 +1,150 @@
+<!--
+  ui-demo screen: Claude desktop app, Code tab (simplified recreation, light theme, English UI), 1280×736 window.
+  Framed 1600×920 (transparent margin) so the whole-screen view shows the window on the video's background.
+  States: home (greeting + composer) -> folder menu (Recent: AI Editor / Documents / Downloads) -> model menu
+  (Opus 5.5 / Sonnet / Haiku + Effort slider) -> folder chip in the composer -> chat (request bubble, a reply
+  with a checklist of steps, "Reply to Claude…" composer) -> permission prompt.
+  Fidelity: PASS 15/16 against ui-refs/claude-code-home.png (a recent reference frame, the creator's name blurred),
+  2026-12. Content invented; the greeting uses the presenter's (fictional) first name.
+
+  Targets (data-ui):
+    tab-chat  tab-cowork  tab-code  new-session  recents  r1 r2 r3
+    home  greeting  composer  input  attach  folder-btn  folder-label  model-btn  model-label  send
+    folder-menu  fm-ai  fm-docs  fm-dl  fm-other
+    model-menu  mm-opus  mm-sonnet  mm-haiku  effort  effort-knob  eff-high
+    chip
+    chat  user-msg  reply  think  s1 s2 s3 s4  done  reply-input  reply-send
+    perm  perm-yes
+-->
+<style>
+  .fr { position: relative; width: 1600px; height: 920px; display: flex; align-items: center; justify-content: center; background: transparent; }
+  .cl { box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08); }
+  .cl { position: relative; width: 1280px; height: 736px; display: flex; flex-direction: column; background: #F5F3EF; color: #1f1e1c;
+    font-size: 14px; border-radius: 12px; overflow: hidden; }
+  svg { display: block; flex: none; }
+  .top { position: relative; height: 54px; flex: none; display: flex; align-items: center; justify-content: center; background: #EFECE7; border-bottom: 1px solid #E3DFD8; }
+  .lights { position: absolute; left: 20px; top: 21px; display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; }
+  .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #E4E0D9; }
+  .tab { width: 86px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 15px; color: #6f6b64; }
+  .tab.on { background: #FBFAF8; color: #1f1e1c; font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+  .body { flex: 1; display: flex; min-height: 0; }
+  .side { width: 284px; flex: none; background: #EFECE7; border-right: 1px solid #E3DFD8; padding: 26px 16px; }
+  .ns { display: flex; align-items: center; gap: 12px; height: 34px; font-size: 16px; font-weight: 500; }
+  .ns .plus { width: 26px; height: 26px; border-radius: 50%; background: #D97757; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .sec { margin: 28px 9px 10px; font-size: 13px; color: #8a857d; }
+  .rc { height: 45px; display: flex; align-items: center; padding: 0 9px; border-radius: 8px; font-size: 16px; color: #3a3833; white-space: nowrap; overflow: hidden; }
+  .rc.on { background: #E4E0D9; }
+  .main { position: relative; flex: 1; }
+  .home { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 185px; }
+  .greet { display: flex; align-items: center; gap: 14px; font-family: Newsreader, serif; font-size: 46px; font-weight: 600; letter-spacing: -0.035em; color: #1f1e1c; margin-bottom: 28px; }
+  .greet svg { width: 42px; height: 42px; }
+  .composer { position: relative; width: 812px; min-height: 132px; border-radius: 18px; background: #FBFAF8; border: 1px solid #E3DFD8;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04); padding: 18px 20px 14px; display: flex; flex-direction: column; }
+  .chip { display: flex; align-items: center; gap: 12px; width: 222px; height: 64px; padding: 0 12px; margin-bottom: 12px; border-radius: 12px; background: #EFECE7; border: 1px solid #E3DFD8; }
+  .chip .ic { width: 34px; height: 34px; border-radius: 8px; background: #FBFAF8; border: 1px solid #E3DFD8; display: flex; align-items: center; justify-content: center; }
+  .chip b { display: block; font-size: 17px; font-weight: 600; }
+  .chip small { display: block; font-size: 14px; color: #8a857d; }
+  .fld { height: 34px; overflow: hidden; font-size: 20px; line-height: 34px; color: #1f1e1c; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .btn { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 11px; border-radius: 9px; border: 1px solid #E3DFD8; color: #4a4741; font-size: 14px; background: #FBFAF8; }
+  .btn.sq { width: 34px; padding: 0; justify-content: center; font-size: 18px; }
+  .sp { flex: 1; }
+  .mdl { display: flex; align-items: center; gap: 5px; color: #4a4741; font-size: 15px; padding: 0 8px; height: 34px; }
+  .send { width: 38px; height: 38px; border-radius: 10px; background: #D97757; color: #fff; display: flex; align-items: center; justify-content: center; }
+  .menu { position: absolute; background: #FFFFFF; border: 1px solid #E3DFD8; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.12); padding: 8px; font-size: 15px; }
+  .menu .h { font-size: 12px; color: #8a857d; padding: 6px 10px; }
+  .menu .it { height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; color: #2b2925; }
+  .menu .it.on { background: #F2EFEA; }
+  .menu .it small { color: #8a857d; font-size: 12px; margin-left: auto; }
+  .menu hr { border: 0; border-top: 1px solid #ECE8E2; margin: 6px 4px; }
+  .mm .it { height: auto; padding: 8px 10px; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .mm .it b { font-weight: 600; }
+  .mm .chk { position: absolute; right: 18px; top: 22px; color: #D97757; }
+  .eff { padding: 8px 10px 4px; }
+  .eff .l { display: flex; justify-content: space-between; font-size: 13px; color: #8a857d; }
+  .eff .l b { color: #2b2925; }
+  .track { position: relative; height: 4px; margin: 14px 2px 10px; border-radius: 2px; background: #E4E0D9; }
+  .fill { position: absolute; left: 0; top: 0; height: 4px; width: 33%; border-radius: 2px; background: #D97757; }
+  .knob { position: absolute; left: 33%; top: -7px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #fff; border: 1px solid #D6D1C9; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+  .ticks { display: flex; justify-content: space-between; font-size: 12px; color: #8a857d; }
+  .chat { position: absolute; inset: 0; background: #F5F3EF; }
+  .um { position: absolute; right: 120px; top: 34px; max-width: 520px; padding: 12px 18px; border-radius: 16px; background: #E9E5DE; font-size: 16px; line-height: 1.45; }
+  .rep { position: absolute; left: 120px; top: 120px; width: 700px; font-size: 16px; line-height: 1.5; }
+  .rep .st { display: flex; align-items: center; gap: 12px; height: 34px; }
+  .rep .ok { width: 18px; height: 18px; border-radius: 50%; background: #3F9B6A; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .rep .lbl { font-family: ui-monospace, Menlo, monospace; font-size: 14px; background: #ECE8E2; padding: 2px 8px; border-radius: 6px; }
+  .rep .dn { margin-top: 14px; }
+  .reply { position: absolute; left: 120px; right: 120px; bottom: 34px; height: 110px; border-radius: 18px; background: #FBFAF8; border: 1px solid #E3DFD8; padding: 16px 20px 12px; display: flex; flex-direction: column; }
+  .reply .fld { color: #1f1e1c; }
+  .perm { position: absolute; left: 120px; top: 300px; width: 640px; padding: 18px 20px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E3DFD8; box-shadow: 0 10px 28px rgba(0,0,0,0.1); font-size: 15px; }
+  .perm .q { margin-bottom: 14px; }
+  .perm .bb { display: flex; gap: 10px; }
+  .perm .b1 { height: 36px; padding: 0 16px; border-radius: 9px; background: #1f1e1c; color: #fff; display: flex; align-items: center; }
+  .perm .b2 { height: 36px; padding: 0 16px; border-radius: 9px; border: 1px solid #E3DFD8; display: flex; align-items: center; }
+</style>
+<div class="fr">
+<div class="cl">
+  <div class="top">
+    <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+    <div class="tabs"><div class="tab" data-ui="tab-chat">Chat</div><div class="tab" data-ui="tab-cowork">Cowork</div><div class="tab on" data-ui="tab-code">Code</div></div>
+  </div>
+  <div class="body">
+    <div class="side">
+      <div class="ns" data-ui="new-session"><span class="plus">+</span>New session</div>
+      <div class="sec">Recents</div>
+      <div data-ui="recents">
+        <div class="rc" data-ui="r1" data-off data-grow>Install the editing tools</div>
+        <div class="rc" data-ui="r2" data-off data-grow>Reel captions</div>
+        <div class="rc" data-ui="r3" data-off data-grow>Thumbnail ideas</div>
+      </div>
+    </div>
+    <div class="main">
+      <div class="home" data-ui="home">
+        <div class="greet" data-ui="greeting"><svg viewBox="0 0 40 40"><g stroke="#D97757" stroke-width="3.2" stroke-linecap="round"><line x1="20" y1="3" x2="20" y2="37"/><line x1="3" y1="20" x2="37" y2="20"/><line x1="8" y1="8" x2="32" y2="32"/><line x1="32" y1="8" x2="8" y2="32"/><line x1="13" y1="4.5" x2="27" y2="35.5"/><line x1="27" y1="4.5" x2="13" y2="35.5"/></g></svg>Back at it</div>
+        <div class="composer" data-ui="composer">
+          <div class="chip" data-ui="chip" data-off data-grow><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4a4741" stroke-width="1.8"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2.5h8A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg></span><span><b>Short-form style</b><small>Folder · 16 items</small></span></div>
+          <div class="fld" data-ui="input" data-placeholder="Describe a task or ask a question"></div>
+          <div class="row">
+            <div class="btn sq" data-ui="attach">+</div>
+            <div class="btn" data-ui="folder-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4a4741" stroke-width="2"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2.5h8A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span data-ui="folder-label">Select folder</span> ⌄</div>
+            <div class="sp"></div>
+            <div class="mdl" data-ui="model-btn"><span data-ui="model-label">Opus 5.5</span> ⌄</div>
+            <div class="send" data-ui="send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div>
+          </div>
+        </div>
+      </div>
+      <div class="menu" data-ui="folder-menu" data-off style="left:230px;top:470px;width:300px">
+        <div class="h">Recent</div>
+        <div class="it on" data-ui="fm-ai">📁 AI Editor <small>Desktop</small></div>
+        <div class="it" data-ui="fm-docs">📁 Documents</div>
+        <div class="it" data-ui="fm-dl">📁 Downloads</div>
+        <hr><div class="it" data-ui="fm-other">Choose a different folder…</div>
+      </div>
+      <div class="menu mm" data-ui="model-menu" data-off style="left:640px;top:150px;width:300px">
+        <div class="it on" data-ui="mm-opus"><b>Opus 5.5</b><small style="margin-left:0">Most capable for complex work</small></div><span class="chk">✓</span>
+        <div class="it" data-ui="mm-sonnet">Sonnet</div>
+        <div class="it" data-ui="mm-haiku">Haiku</div>
+        <hr>
+        <div class="eff" data-ui="effort"><div class="l"><span>Effort</span><b data-ui="eff-label">Medium</b></div>
+          <div class="track"><div class="fill" data-ui="eff-fill"></div><div class="knob" data-ui="effort-knob"></div></div>
+          <div class="ticks"><span>Low</span><span>Medium</span><span data-ui="eff-high">High</span><span>Max</span></div></div>
+      </div>
+      <div class="chat" data-ui="chat" data-off>
+        <div class="um" data-ui="user-msg">Install Remotion, FFmpeg and a speech to text tool</div>
+        <div class="rep" data-ui="reply">
+          <div data-ui="think" data-off class="st" style="color:#D97757">✳ <span style="color:#8a857d">Working…</span></div>
+          <div data-ui="s1" data-off class="st"><span class="ok">✓</span>Installed <span class="lbl">remotion</span></div>
+          <div data-ui="s2" data-off class="st"><span class="ok">✓</span>Installed <span class="lbl">ffmpeg</span></div>
+          <div data-ui="s3" data-off class="st"><span class="ok">✓</span>Installed <span class="lbl">whisper</span> for speech to text</div>
+          <div data-ui="s4" data-off class="st"><span class="ok">✓</span>Checked that everything runs</div>
+          <div data-ui="done" data-off class="dn">All set. You're ready to start editing.</div>
+        </div>
+        <div class="perm" data-ui="perm" data-off><div class="q">Allow Claude to install packages on this computer?</div><div class="bb"><div class="b1" data-ui="perm-yes">Allow</div><div class="b2">Deny</div></div></div>
+        <div class="reply"><div class="fld" data-ui="reply-input" data-placeholder="Reply to Claude…"></div>
+          <div class="row" style="margin-top:auto"><div class="btn sq">+</div><div class="btn">📁 AI Editor ⌄</div><div class="sp"></div><div class="mdl">Opus 5.5 · High ⌄</div><div class="send" data-ui="reply-send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>

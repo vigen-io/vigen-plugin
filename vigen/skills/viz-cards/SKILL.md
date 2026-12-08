@@ -41,6 +41,10 @@ is tucked behind it: layouts stay inside it.
 | is abstract, a metaphor ("AI hiểu ngôn ngữ AI") | `compose`: 2–3 photos/logos + bubbles/labels arranged into the idea |
 | builds an idea over several sentences, old way vs new way | `html`: ONE card that evolves (`references/evolving-cards.md`) |
 
+**`html` cards are scoped**: their `<style>` is nested under the card's own root (`#card-<id>`), so a short
+class name in one card (`.box`, `.pl`, `.on`) can't restyle another card or a ui-demo screen on the same stage;
+`@font-face` stays global. Write plain selectors (`.box`), not `#card-<id> .box`.
+
 A template may ship its own starter cards (`formats/<name>/cards/`, e.g. a call-to-action card): copy one into
 the project's `cards/` and retime it like the examples.
 

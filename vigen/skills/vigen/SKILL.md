@@ -87,7 +87,8 @@ Run `vigen.mjs auth status`.
 A prompt with `HANDOFF: handoff_id=<id>` comes from a template's Recreate wizard on vigen.io: run
 `vigen.mjs handoff <id>` instead of asking. It makes the koi from the avatar picked there (or reuses the koi
 already made from it) and sets the picked voice; when it returns `voiceSample`, clone that clip into the koi
-(§ 3 *Prepare the voice sample*, then `koi set-voice <koiDir>`). It also returns the template and `text`, a
+(§ 3 *Prepare the voice sample*, ask the § 3 *Consent* question about the voice, then `koi set-voice <koiDir>
+--consent <answer>`). It also returns the template and `text`, a
 script or just an idea the user typed (the video-format skill takes it from there).
 
 A koi is one folder in `vigen-koi/` at the project root:
@@ -125,6 +126,25 @@ Check the frame before uploading. View the image, and get its size with
 `ffprobe -v error -show_entries stream=width,height -of csv=p=0 <img>`. If
 there's no clear single face, or the size is far from the recommended ones,
 say so and offer to continue or swap the photo.
+
+Then ask the consent question below before uploading anything.
+
+### Consent
+
+Vigen only animates faces and clones voices that are the user's own, or used with that person's permission
+([Acceptable Use Policy](https://vigen.io/acceptable-use)). Ask with AskUserQuestion, in the user's language:
+"Whose face and voice are these?"
+- **"Mine"** → `--consent self`
+- **"Someone who gave me permission"** → `--consent permission`
+- **"Someone else, without permission"** → don't create the koi. Explain the rule kindly and offer to use their
+  own photo and voice instead.
+
+The answer is the user's, never yours: don't pass `--consent` without asking in this conversation, and don't
+pick an answer for them. Decline, whatever the answer, when the photo or recording is a public figure
+(politician, celebrity, influencer, business leader) or clearly taken from the internet, film or TV.
+`koi create` and `koi set-voice` refuse with `CONSENT_REQUIRED` without the flag, and a new photo given to
+`koi set-avatar --frame` does too. The answer is saved in `koi.json` (`consent`), so looks of the same koi and a
+rebuild of its saved frame don't ask again.
 
 ### Prepare the voice sample
 
@@ -169,7 +189,7 @@ Work in a temp dir (`mktemp -d`), never in the project, and delete it at the end
 ```
 vigen.mjs koi create --name "<name>" --frame <photo> \
   --clip <tmp>/voice-sample.wav --clip-asset <assetId> \
-  --language <code> --transcription "<text>" \
+  --language <code> --transcription "<text>" --consent <self|permission> \
   [--isolated] --source "<original audio file name>"
 ```
 
@@ -178,7 +198,7 @@ and writes `vigen-koi/<slug>/`.
 
 **If the voice step fails:**
 - The avatar is already saved (`savedWithoutVoice: true`).
-- Fix the cause, then run `koi set-voice <koiDir> --clip … --language … --transcription …`.
+- Fix the cause, then run `koi set-voice <koiDir> --clip … --language … --transcription … --consent <same answer>`.
   Don't create the koi again.
 
 Tell the user:
@@ -385,6 +405,10 @@ missing or that the user turns down. `lipsync --look <template>-<name>` uses one
 (`{ "1": "garden-storytime-overhead", "2": "garden-storytime-wide" }`, by part number) or `--look` for every
 part. A look's frame needs what a koi frame needs (one person, face and mouth fully visible).
 
+A look is always the same person as its koi, so `add-look` reuses the consent saved on the koi. A photo of
+anyone else is a new koi (§ 3), never a look. A koi made before consent was saved returns `CONSENT_REQUIRED`
+once: ask the § 3 *Consent* question, then pass `--consent`; the answer is kept for its next looks.
+
 ## One pose, gestures as timed instructions
 
 Every lipsync pins the frame alone (the koi's, or the look's): one pose. There is no rest-pose set and no
@@ -414,11 +438,13 @@ no fillers (get rhythm from commas and short sentences), and write "the eyes sta
   request, a file each. Voicing the same text again returns the server's
   cached take: add `--regenerate` for a new one (a re-take of a bad read).
 - `vigen.mjs koi show <koiDir>`
-- `vigen.mjs koi set-avatar <koiDir> [--frame <photo>]`: rebuilds the avatar,
-  e.g. after `AVATAR_OUTDATED`. Without `--frame` it reuses the saved frame.
+- `vigen.mjs koi set-avatar <koiDir> [--frame <photo> --consent <answer>]`: rebuilds the avatar,
+  e.g. after `AVATAR_OUTDATED`. Without `--frame` it reuses the saved frame (and its saved consent); a new
+  photo needs the § 3 *Consent* question first.
 - `vigen.mjs checkout credits` → `checkoutUrl` to buy +3,000 credits for
   300,000 VND, which also extends the expiry (fails with
   `PAYMENT_MAINTENANCE` while payments are paused)
-- `vigen.mjs rpc <method> '<input>' ['<mappings>']`: any other API call
+- `vigen.mjs rpc <method> '<input>' ['<mappings>']`: any other API call. Never `createAvatar` or
+  `cloneVoice` through `rpc`: the koi commands carry the user's consent.
 - `vigen.mjs auth clear`: forget the saved key
 

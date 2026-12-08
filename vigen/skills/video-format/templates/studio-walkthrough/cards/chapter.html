@@ -1,0 +1,38 @@
+<!-- A chapter title on the brand background: "Chapter 2" small and grey, the title under it in white with ONE
+     accent word in bold orange ("Training **Claude**", "Sound **design**"). Each word blurs in on its word;
+     the whole card blurs out into the presenter (shots `out: "reveal"`). Measured at 1920×1080: label Inter 500
+     ≈ 22 px rgba(255,255,255,0.55) at y ≈ 0.43; title Inter 500 ≈ 72 px at y ≈ 0.48, the accent word 700 #FCA458.
+     Holds 2.5–4 s; the presenter says the chapter's name over it.
+
+     Copy into the project's cards/, set LABEL, the WORDS (text, when it is said, hi = the accent word) from
+     transcript.json. Place it with the shots layout "full", in "rise", out "reveal". -->
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/fonts/Inter.ttf"); }
+  .ch-root { position: absolute; inset: 0; font-family: "Inter";
+    background: linear-gradient(180deg, #000208 0%, rgba(0,2,8,0) 32%),
+      repeating-linear-gradient(90deg, rgba(255,214,180,0) 0 52px, rgba(255,214,180,0.11) 52px 54px),
+      linear-gradient(180deg, #000208 0%, #01030a 40%, #0a0a0d 65%, #26190f 79%, #4c2714 88%, #7e3d18 100%); }
+  .ch-label { position: absolute; left: 0; width: 1920px; top: 452px; text-align: center; font-size: 22px; font-weight: 500;
+    color: rgba(255,255,255,0.55); letter-spacing: 0.01em; opacity: 0; }
+  .ch-title { position: absolute; left: 0; width: 1920px; top: 490px; text-align: center; font-size: 72px; font-weight: 500;
+    color: #F4F1EC; letter-spacing: -0.02em; white-space: nowrap; }
+  .ch-title .w { display: inline-block; opacity: 0; margin: 0 0.12em; }
+  .ch-title .w.hi { color: #FCA458; font-weight: 700; }
+</style>
+<div class="ch-root"><div class="ch-label" id="ch-label"></div><div class="ch-title" id="ch-title"></div></div>
+<script>
+  // ── edit these (video seconds) ──
+  const LABEL = "Chapter 1";
+  const WORDS = [
+    { text: "Setting", at: S + 0.25 },
+    { text: "up", at: S + 0.5 },
+    { text: "Claude", at: S + 0.75, hi: true },
+  ];
+
+  const q = (s) => CARD + " " + s;
+  document.querySelector(q("#ch-label")).textContent = LABEL;
+  document.querySelector(q("#ch-title")).innerHTML = WORDS.map((w, i) => `<span class="w${w.hi ? " hi" : ""}" id="ch-w${i}">${w.text}</span>`).join("");
+  tl.fromTo(q("#ch-label"), { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power2.out", immediateRender: false }, S + 0.1);
+  WORDS.forEach((w, i) => tl.fromTo(q(`#ch-w${i}`), { opacity: 0, y: 14, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.32, ease: "power2.out", immediateRender: false }, w.at));
+  ["#ch-title", "#ch-label"].forEach((s) => tl.fromTo(q(s), { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(12px)", duration: 0.3, ease: "power2.in", immediateRender: false }, E - 0.3));
+</script>

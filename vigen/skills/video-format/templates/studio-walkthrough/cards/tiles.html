@@ -1,0 +1,45 @@
+<!-- Corner widget: dark glass tiles beside the presenter's head (app icons, a tool, a file, a timer), each popping in
+     on the word that names it; a red strike can cross one out ("no Premiere, no After Effects"). Measured at
+     1920×1080: tiles 176 px square, radius 30, gap 36, the grid's left edge at x ≈ 1380, top at y ≈ 290 (right of
+     the head, over the background, never over the face); glass = dark gradient, 2 px light rim, soft shadow.
+     A label under a tile is Inter 600 ≈ 18 px. Holds 2–5 s, out with a quick blur.
+
+     Copy into the project's cards/, set TILES: icon (an image in assets/, e.g. a Simple Icons logo from viz-cards
+     logo.mjs, or a short text glyph), label (optional), at (when it is said), strike (optional, when it is crossed
+     out). Place it full-frame with the shots layout "over"; in cards.json give it "bg": "transparent" (else viz-cards paints its
+     theme colour over the presenter). -->
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/fonts/Inter.ttf"); }
+  .tl-root { position: absolute; inset: 0; font-family: "Inter"; }
+  .tl-tile { position: absolute; width: 176px; height: 176px; border-radius: 30px; opacity: 0;
+    background: linear-gradient(135deg, rgba(14,14,18,0.94), rgba(46,46,52,0.86));
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center; }
+  .tl-tile img { width: 96px; height: 96px; object-fit: contain; }
+  .tl-tile .gl { color: #F4F1EC; font-size: 56px; font-weight: 700; }
+  .tl-tile .lb { position: absolute; top: 186px; left: -40px; right: -40px; text-align: center; color: #F4F1EC; font-size: 18px; font-weight: 600; }
+  .tl-tile .x { position: absolute; left: 22px; right: 22px; top: 86px; height: 6px; border-radius: 3px; background: #E5484D;
+    transform: rotate(-45deg) scaleX(0); transform-origin: 0 50%; }
+</style>
+<div class="tl-root" id="tl-root"></div>
+<script>
+  // ── edit these (video seconds) ──
+  const ORIGIN = { x: 1380, y: 290 }, COLS = 2, STEP = 212;
+  const TILES = [
+    { icon: "Pr", at: S + 0.2 },
+    { icon: "Ae", at: S + 0.6 },
+    { icon: "▶", label: "Remotion", at: S + 1.0, strike: S + 1.8 },
+  ];
+
+  const q = (s) => CARD + " " + s;
+  document.querySelector(q("#tl-root")).innerHTML = TILES.map((t, i) => {
+    const x = ORIGIN.x + (i % COLS) * STEP, y = ORIGIN.y + Math.floor(i / COLS) * STEP;
+    const face = /\.(svg|png|jpe?g|webp)$/i.test(t.icon) ? `<img src="${t.icon}" alt="" />` : `<span class="gl">${t.icon}</span>`;
+    return `<div class="tl-tile" id="tl-t${i}" data-layout-allow-overflow style="left:${x}px;top:${y}px">${face}${t.label ? `<div class="lb">${t.label}</div>` : ""}<i class="x" id="tl-x${i}" data-layout-allow-occlusion></i></div>`;
+  }).join("");
+  TILES.forEach((t, i) => {
+    tl.fromTo(q(`#tl-t${i}`), { opacity: 0, scale: 0.6, filter: "blur(8px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.38, ease: "back.out(1.6)", immediateRender: false }, t.at);
+    if (t.strike) tl.fromTo(q(`#tl-x${i}`), { scaleX: 0 }, { scaleX: 1, duration: 0.22, ease: "power2.out", immediateRender: false }, t.strike);
+  });
+  tl.fromTo(q("#tl-root"), { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(10px)", duration: 0.25, ease: "power2.in", immediateRender: false }, E - 0.25);
+</script>

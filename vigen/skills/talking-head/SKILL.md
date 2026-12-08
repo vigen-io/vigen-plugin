@@ -20,6 +20,9 @@ node <skill>/scripts/prep.mjs videos/<slug> --video <clip.mp4> --script <script.
 ```
 
 Several `--video` are joined in order (each join becomes a seam). Every step is cached; rerun freely.
+`--no-matte` skips the presenter matte (it runs at ≈ 6 fps: a 13-minute plate takes over an hour) when the
+template puts every graphic in front of the presenter (shots `full`, `split`, `side`, `over`); `behind` and
+`card` need it.
 
 | Output | What it is |
 |---|---|

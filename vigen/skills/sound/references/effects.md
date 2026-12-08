@@ -11,6 +11,8 @@ of energy above 4 kHz) are dropped. Each entry knows its peak (and a sub drop it
 |---|---|---|
 | panel out `whip`/`lift` | `slide` (airy whoosh away) | 0.06 s before the panel is gone |
 | panel in `whip`/`drop` | `swoop` (prefers whooshes ending on a thud) | 0.08 s after the new one starts |
+| panel in `rise` (16:9 tutorial) | `swoop` | 0.18 s after the scene starts rising |
+| panel out `reveal` | `slide` (airy whoosh back to the presenter) | 0.12 s after the cut onto the blurred presenter |
 | every leak flash | `riser`, muffled, tail ≤ 0.5 s and stopped before the next word | on the flash |
 | intro | see `intro-hook.md` | |
 In-place cuts, white flashes and camera cuts get nothing. Same-kind sounds < 0.35 s apart merge.

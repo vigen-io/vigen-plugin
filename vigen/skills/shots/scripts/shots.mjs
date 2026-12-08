@@ -14,8 +14,8 @@ import path from "node:path";
 import { ROOT, parseArgs, log, readJson, writeJson, ffmpeg, probe, f3, esc, projectDir, talkingInfo, ensureIndex, hostBlock, localize, loadFormat, underlay, IMAGE_EXT, VIDEO_EXT, NeedsInput, exitOnError, isMain } from "./lib/util.mjs";
 
 export const FRAMES = { wide: 1, punch: 1.27, tight: 1.45 };
-const IN = ["cut", "whip", "drop", "fade", "pop", "white", "swing", "leak", "paper"];
-const OUT = ["cut", "whip", "lift", "fade", "shrink", "white", "leak"];
+const IN = ["cut", "whip", "drop", "fade", "pop", "white", "swing", "leak", "paper", "rise", "blur", "pip"];
+const OUT = ["cut", "whip", "lift", "fade", "shrink", "white", "leak", "blur", "reveal", "pip"];
 
 /**
  * The default panel: the frame's upper band, its bottom edge tucked ~0.085 H behind the presenter's head so it
@@ -64,6 +64,44 @@ function holdPanels(spec, D) {
   return [...ps, ...overs];
 }
 
+/**
+ * Rules every template gets, applied to the panel list before it is written:
+ * - handovers: a full panel followed straight by another (< 0.35 s) holds under the incoming one until it has
+ *   covered it (out "cut", end = incoming start + its entrance); two fades crossing at zero let the plate flash
+ *   through (measured: 10 luma flashes in a 13-minute edit, gone after).
+ * - pip: a full panel with `pip: true` gets a picture-in-picture of the live take (the plate at the same moment)
+ *   in the template's `pip` box: from the presenter it shrinks in from the full frame and grows back to hand over,
+ *   between full panels it pops; it stops before a seam (the pose resets there). The panel itself then fades in
+ *   and cuts out (the PiP carries the moves).
+ */
+function templateRules(ps, spec, info) {
+  const full = ps.filter((p) => (p.layout || "behind") === "full").sort((a, b) => a.start - b.start);
+  const nextOf = new Map(), prevOf = new Map();
+  for (let k = 0; k < full.length - 1; k++) if (full[k + 1].start - full[k].end < 0.35 && full[k + 1].start - full[k].end >= -0.01) {
+    nextOf.set(full[k], full[k + 1]); prevOf.set(full[k + 1], full[k]);
+  }
+  const box = { x: 60, y: 720, w: 300, h: 300, r: 26, ...(spec.pip?.rect || {}) };
+  const pips = [];
+  for (const p of full.filter((x) => x.pip)) {
+    const fromPresenter = !prevOf.has(p), toPresenter = !nextOf.has(p);
+    const seam = (info.seams || []).find((sm) => p.start + 0.3 < sm && sm < p.end);
+    const end = seam ? seam - 0.02 : p.end;
+    if (end - p.start < 1.2) continue;
+    // the panel spans the frame; the media is transformed onto the face and clipped to the box (clip-path on the
+    // video itself: on the panel the renderer drops the video). Both move on sub-pixels, where tweening
+    // left/top/width/height would snap to whole pixels and judder.
+    pips.push({ id: `${p.id}-pip`, src: info.plate, mediaStart: p.start, start: p.start, end, layout: "over", rect: { x: 0, y: 0, w: info.width, h: info.height, r: 0 }, pipBox: box,
+      focus: spec.pip?.focus || `${((info.layout?.headCenterX ?? 0.5) * 100).toFixed(1)}% ${(((info.layout?.faceY ?? 0.3) - 0.04) * 100).toFixed(1)}%`,
+      mediaZoom: spec.pip?.zoom ?? 1.9, ring: spec.pip?.ring, in: fromPresenter ? "pip" : "pop", out: toPresenter && !seam ? "pip" : "cut" });
+    if (fromPresenter && ["rise", "cut"].includes(p.in || "cut")) p.in = "fade";
+    if (toPresenter && !seam && (p.out || "cut") === "reveal") p.out = "cut";
+  }
+  for (const [a, b] of nextOf) if (!["cut"].includes(b.in || "cut")) {
+    a.out = "cut"; a.end = +(b.start + (b.in === "rise" ? 0.46 : 0.36)).toFixed(3);
+  }
+  return [...ps, ...pips].sort((a, b) => a.start - b.start);
+}
+
 /** Graded copy for an animated grade (no CSS filter grades on footage): bw (greyscale) | blur (heavy defocus). */
 const GRADES = { bw: "hue=s=0", blur: "gblur=sigma=32:steps=2,eq=brightness=-0.03", soft: "gblur=sigma=14:steps=2" };
 async function gradedCopy(proj, rel, kind = "bw") {
@@ -77,8 +115,20 @@ async function gradedCopy(proj, rel, kind = "bw") {
   return out;
 }
 
+const PIP_FULL = "inset(0px 0px 0px 0px round 0px)";   // the whole frame, same number count so it tweens to the box
+/** The media transform (origin 0 0) that puts the face (p.focus) where object-fit cover + mediaZoom would in the box,
+ *  and the box as a clip in the media's own (untransformed) coordinates. */
+function pipFace(p, W, H) {
+  const b = p.pipBox, [fx, fy] = (p.focus || "50% 40%").split(/\s+/).map((v) => parseFloat(v) / 100);
+  const z = Math.max(b.w / W, b.h / H) * (p.mediaZoom ?? 1);
+  const x = +(b.x + fx * b.w - fx * W * z).toFixed(2), y = +(b.y + fy * b.h - fy * H * z).toFixed(2);
+  const L = (b.x - x) / z, T = (b.y - y) / z, R = W - L - b.w / z, B = H - T - b.h / z, f1 = (v) => v.toFixed(1);
+  return { x, y, z: +z.toFixed(4), css: `translate(${x}px, ${y}px) scale(${z.toFixed(4)})`,
+    clip: `inset(${f1(T)}px ${f1(R)}px ${f1(B)}px ${f1(L)}px round ${f1((b.r ?? 0) / z)}px)` };
+}
+
 /** Entrance / exit tweens for a panel wrapper (exits finish exactly at `end`). */
-function transitions(sel, p, s, e, rect, leaks) {
+function transitions(sel, p, s, e, rect, leaks, W = 1920, H = 1080) {
   const js = [];
   const off = rect.y + rect.h + 40;
   const inn = p.in || "cut", out = p.out || "cut";
@@ -91,6 +141,14 @@ function transitions(sel, p, s, e, rect, leaks) {
   else if (inn === "white") js.push(`tl.set("${sel}", { opacity: 1 }, ${s});`, `tl.fromTo("${sel} .flash", { opacity: 1 }, { opacity: 0, duration: 0.35, ease: "power2.out", immediateRender: false }, ${s});`);
   // swing: lands tilted and a little large from the right, swings past level and settles (a screenshot dropped on)
   else if (inn === "swing") js.push(`tl.fromTo("${sel}", { opacity: 1, rotation: 9, scale: 1.12, x: 70 }, { rotation: 0, scale: 1, x: 0, duration: 0.26, ease: "back.out(3)", immediateRender: false }, ${s});`);
+  // rise: pushes up from below, blurred (on a full panel the presenter is pushed up and blurred with it: stage())
+  else if (inn === "rise") js.push(`tl.fromTo("${sel}", { opacity: 1, y: ${Math.round(Math.min(off, rect.h * 0.6 + 40))}, filter: "blur(18px)" }, { y: 0, filter: "blur(0px)", duration: 0.45, ease: "expo.out", immediateRender: false }, ${s});`);
+  // pip: a picture-in-picture of the live take, shrinking from the full frame into its box (the presenter moves
+  // into the corner); the media zooms onto the face as it goes (mediaZoom). out "pip" grows it back to full frame.
+  else if (inn === "pip") { const f = pipFace(p, W, H);
+    js.push(`tl.set("${sel}", { opacity: 1 }, ${s});`,
+      `tl.fromTo("${sel} .m", { x: 0, y: 0, scale: 1, clipPath: "${PIP_FULL}" }, { x: ${f.x}, y: ${f.y}, scale: ${f.z}, clipPath: "${f.clip}", duration: 0.6, ease: "power3.inOut", immediateRender: false }, ${s});`); }
+  else if (inn === "blur") js.push(`tl.fromTo("${sel}", { opacity: 0, scale: 1.04, filter: "blur(20px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.35, ease: "power2.out", immediateRender: false }, ${s});`);
   else js.push(`tl.set("${sel}", { opacity: 1 }, ${s});`);
   if (inn === "leak") leaks.push(s);
   if (out === "whip") js.push(`tl.fromTo("${sel}", { x: 0, filter: "blur(0px)" }, { x: 1150, filter: "blur(28px)", duration: 0.26, ease: "power3.in", immediateRender: false }, ${f3(e - 0.26)});`);
@@ -98,6 +156,10 @@ function transitions(sel, p, s, e, rect, leaks) {
   else if (out === "fade") js.push(`tl.fromTo("${sel}", { opacity: 1 }, { opacity: 0, duration: 0.25, ease: "power2.in", immediateRender: false }, ${f3(e - 0.25)});`);
   else if (out === "shrink") js.push(`tl.fromTo("${sel}", { scale: 1, opacity: 1 }, { scale: 0.85, opacity: 0, duration: 0.22, ease: "power3.in", immediateRender: false }, ${f3(e - 0.22)});`);
   else if (out === "white") js.push(`tl.fromTo("${sel} .flash", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.in", immediateRender: false }, ${f3(e - 0.4)});`);
+  else if (out === "pip") { const f = pipFace(p, W, H);
+    js.push(`tl.fromTo("${sel} .m", { x: ${f.x}, y: ${f.y}, scale: ${f.z}, clipPath: "${f.clip}" }, { x: 0, y: 0, scale: 1, clipPath: "${PIP_FULL}", duration: 0.6, ease: "power3.inOut", immediateRender: false }, ${f3(e - 0.6)});`); }
+  else if (out === "blur") js.push(`tl.fromTo("${sel}", { opacity: 1, scale: 1, filter: "blur(0px)" }, { opacity: 0, scale: 0.98, filter: "blur(20px)", duration: 0.3, ease: "power2.in", immediateRender: false }, ${f3(e - 0.3)});`);
+  // reveal: the panel cuts away onto a blurred presenter that sharpens (the camera side is in stage())
   if (out === "leak") leaks.push(e);
   js.push(`tl.set("${sel}", { opacity: 0 }, ${e});`);
   return js;
@@ -134,15 +196,23 @@ async function stage(proj, spec, info) {
   })();
   const winRanges = [];
   const presRanges = []; // [start, end, presenter] per panel with its own presenter placement (presenterCss below)
-  const LAYOUTS = ["behind", "card", "full", "split", "over", "window"];
+  // side: a card on the right, the camera slides the presenter left (face at side.faceAt of the width) under a dark
+  // shade; over: a transparent full-frame layer above the presenter (lower bands, prompt bars, corner widgets in front)
+  const side = { faceAt: 0.3, ease: 0.5, shade: "linear-gradient(90deg, rgba(2,3,8,0) 28%, rgba(2,3,8,0.86) 50%, rgba(2,3,8,1) 72%)", ...(spec.side || {}) };
+  const sideShift = Math.round((side.faceAt - (info.layout?.headCenterX ?? 0.5)) * W);
+  const sideBox = { x: Math.round(0.48 * W), y: Math.round(0.17 * H), w: Math.round(0.48 * W), h: Math.round(0.64 * H), r: 28, bg: "transparent", ...(side.rect || {}) };
+  const camFx = [];
+  const LAYOUTS = ["behind", "card", "full", "split", "over", "window", "side"];
 
-  for (const [i, p] of holdPanels(spec, D).entries()) {
+  for (const [i, p] of templateRules(holdPanels(spec, D), spec, info).entries()) {
     const id = String(p.id || `p${i + 1}`).replace(/[^a-zA-Z0-9_-]/g, "-");
     const s = f3(p.start), e = f3(Math.min(p.end, D)), dur = f3(e - s);
     const layout = p.layout || "behind";
     if (!LAYOUTS.includes(layout)) throw new Error(`panel ${id}: layout "${layout}" is not one of ${LAYOUTS.join(", ")}`);
+    if (!info.cutout && (layout === "behind" || layout === "card")) throw new Error(`panel ${id}: layout "${layout}" needs the presenter matte; this project was prepared with --no-matte (rerun talking-head prep without it)`);
     const r = layout === "full" ? { x: 0, y: 0, w: W, h: H, r: 0, bg: "#000", ...(p.rect || {}) }
       : layout === "over" ? { x: 0, y: 0, w: W, h: H, r: 0, bg: "transparent", ...(p.rect || {}) }
+      : layout === "side" ? { ...sideBox, ...(p.rect || {}) }
       : layout === "split" ? { x: 0, y: mediaLow ? H - splitH : 0, w: W, h: splitH, r: 0, bg: "#000", ...(p.rect || {}) }
       : layout === "window" ? { bg: "#000", ...winPanel, ...(p.rect || {}) }
       : layout === "card" ? { ...cardBox, ...(p.rect || {}) }
@@ -152,13 +222,29 @@ async function stage(proj, spec, info) {
       const v = p.src ? (await probe(path.join(proj, localize(proj, p.src)))).video : null;
       r.h = Math.round(Math.min(r.maxH ?? H, v ? (r.w * v.height) / v.width : r.maxH ?? H));
     }
-    const outer = layout === "full" || layout === "split" || layout === "over" || layout === "window";
+    const outer = layout === "full" || layout === "split" || layout === "over" || layout === "window" || layout === "side";
     // panels stack by start time; `z` lifts one above later ones (a screen panel spanning two layout cards)
     const z = p.z ?? (outer ? 200 + 2 * i : 10 + i);
-    const box = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;border-radius:${r.r}px;z-index:${z}${layout === "card" ? ";box-shadow:0 24px 60px rgba(60,25,0,0.35)" : ""}`;
+    // ring: an outline that marks this panel as the one that matters (e.g. the live frame in a row of thumbnails)
+    const ring = p.ring ? `;box-shadow:0 0 0 ${p.ringWidth ?? 5}px ${p.ring}, 0 24px 60px rgba(0,0,0,0.45)` : "";
+    const pb = p.pipBox;
+    const box = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;border-radius:${r.r}px;z-index:${z}${layout === "card" ? ";box-shadow:0 24px 60px rgba(60,25,0,0.35)" : ring}${pb ? `;transform-origin:${pb.x + pb.w / 2}px ${pb.y + pb.h / 2}px` : ""}`;
     if (layout === "split") camShift.push([s, e]);
     if (layout === "window") winRanges.push([s, e]);
     if (p.presenter) presRanges.push([s, e, p.presenter, id]);
+    if (layout === "side") {
+      // the presenter slides aside while a shade darkens the card's half; both ease back at the end (cut on reveal)
+      const ez = f3(side.ease);
+      over.push(`<div id="sh-${id}" class="panel" style="left:0;top:0;width:${W}px;height:${H}px;z-index:${199};background:${side.shade}"></div>`);
+      camFx.push(`tl.fromTo("#cam", { x: 0 }, { x: ${sideShift}, duration: ${ez}, ease: "power2.inOut", immediateRender: false }, ${s});`,
+        `tl.fromTo("#sh-${id}", { opacity: 0 }, { opacity: 1, duration: ${ez}, ease: "power2.inOut", immediateRender: false }, ${s});`);
+      if (p.out === "reveal") camFx.push(`tl.set("#cam", { x: 0 }, ${e});`, `tl.set("#sh-${id}", { opacity: 0 }, ${e});`);
+      else camFx.push(`tl.fromTo("#cam", { x: ${sideShift} }, { x: 0, duration: ${ez}, ease: "power2.inOut", immediateRender: false }, ${f3(e - side.ease)});`,
+        `tl.fromTo("#sh-${id}", { opacity: 1 }, { opacity: 0, duration: ${ez}, ease: "power2.inOut", immediateRender: false }, ${f3(e - side.ease)});`);
+    }
+    // rise onto a full panel: the presenter is pushed up and blurred under it; reveal: back onto a blurred presenter
+    if (p.in === "rise" && layout === "full") camFx.push(`tl.fromTo("#cam", { y: 0, filter: "blur(0px)" }, { y: ${-Math.round(0.4 * H)}, filter: "blur(16px)", duration: 0.45, ease: "expo.out", immediateRender: false }, ${s});`, `tl.set("#cam", { y: 0, filter: "blur(0px)" }, ${f3(s + 0.46)});`);
+    if (p.out === "reveal") camFx.push(`tl.fromTo("#cam", { filter: "blur(24px)" }, { filter: "blur(0px)", duration: 0.4, ease: "sine.out", immediateRender: false }, ${e});`);
     if (p.blur) {
       // the take itself, defocused, in a soft-edged box around the panel for its stay (the presenter blurs too):
       // inside the camera, above the cutout, so a punch-in scales it with the shot
@@ -202,7 +288,7 @@ async function stage(proj, spec, info) {
       const src = localize(proj, p.src);
       const ext = path.extname(src).toLowerCase();
       if (!IMAGE_EXT.includes(ext) && !VIDEO_EXT.includes(ext) && ext !== ".gif") throw new Error(`panel ${id}: unsupported media ${src}`);
-      const pos = p.focus ? ` style="object-position:${esc(p.focus)}"` : "";
+      const pos = p.pipBox ? ` style="object-position:${esc(p.focus || "50% 40%")};transform-origin:0 0;transform:${pipFace(p, W, H).css};clip-path:${pipFace(p, W, H).clip}"` : p.focus || p.mediaZoom ? ` style="${p.focus ? `object-position:${esc(p.focus)};` : ""}${p.mediaZoom ? `transform:scale(${p.mediaZoom});transform-origin:${esc(p.focus || "50% 40%")}` : ""}"` : "";
       const media = (cls, file, mid) => VIDEO_EXT.includes(ext)
         ? `<video id="${mid}" class="${cls} clip" src="${file}" data-start="${s}" data-duration="${dur}"${p.mediaStart ? ` data-media-start="${f3(p.mediaStart)}"` : ""} data-track-index="${track}" muted playsinline${pos}></video>`
         : `<img id="${mid}" class="${cls} clip" src="${file}" alt="" data-start="${s}" data-duration="${dur}" data-track-index="${track}"${pos} />`;
@@ -217,7 +303,7 @@ async function stage(proj, spec, info) {
       }
       push(`<div id="p-${id}" class="panel" style="${box};background:${r.bg}">\n  ${parts.join("\n  ")}\n  <div class="flash"></div>\n</div>`);
     }
-    js.push(`// ${id} (${layout})`, ...transitions(`#p-${id}`, p, s, e, r, leaks));
+    js.push(`// ${id} (${layout})`, ...transitions(`#p-${id}`, p, s, e, r, leaks, W, H));
     track = track === 4 ? 2 : track + 1;
   }
   // split panels: the camera slides the presenter down into the bottom part while one is on screen
@@ -313,9 +399,9 @@ async function stage(proj, spec, info) {
       #cutout { z-index: 100; transform-origin: 0 0; }
       ${[...presCss.values()].join("\n      ")}
       .panel { position: absolute; overflow: hidden; opacity: 0; }
-      .panel .m { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
-      .panel .bw { opacity: 0; }
-      .panel .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+      .panel > .m { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+      .panel > .bw { opacity: 0; }
+      .panel > .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
       </style>
       <div id="root" data-composition-id="stage" data-width="${W}" data-height="${H}" data-layout-allow-overlap>${winStays.length ? `
         <div id="page"></div>` : ""}
@@ -324,7 +410,7 @@ async function stage(proj, spec, info) {
           <video id="plate" class="clip" src="${info.plate}" data-start="0" data-duration="${D}" data-track-index="0" muted playsinline></video>${brand.plate ? `
           <video id="bplate" class="clip" src="${brand.plate}" data-start="0" data-duration="${D}" data-track-index="5" muted playsinline style="z-index:5;opacity:0"></video>` : ""}
 ${html.join("\n").replace(/^/gm, "          ")}
-          <video id="cutout" class="clip" src="${info.cutout}" data-start="0" data-duration="${D}" data-track-index="1" muted playsinline data-layout-allow-occlusion${defName ? ` data-p="${defName}"` : ""}></video>${stickerSvg}
+          ${info.cutout ? `<video id="cutout" class="clip" src="${info.cutout}" data-start="0" data-duration="${D}" data-track-index="1" muted playsinline data-layout-allow-occlusion${defName ? ` data-p="${defName}"` : ""}></video>${stickerSvg}` : "<!-- no matte (prep --no-matte): nothing sits behind the presenter -->"}
         </div>
         </div></div>
 ${over.join("\n").replace(/^/gm, "        ")}
@@ -335,6 +421,7 @@ ${over.join("\n").replace(/^/gm, "        ")}
         // camera
         ${camJs.join("\n        ")}
         ${shiftJs.join("\n        ")}
+        ${camFx.join("\n        ")}
         // panels
         ${js.join("\n        ")}
         window.__timelines["stage"] = tl;

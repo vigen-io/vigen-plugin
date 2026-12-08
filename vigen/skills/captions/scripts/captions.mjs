@@ -9,7 +9,7 @@
 //                                             | { "start", "end", "words": [ { "text", "style"?, "at" } ] } ] }
 // Times are seconds on the video clock (transcript.json). Line styles: w = main line, b = emphasis (accent,
 // larger), s = small qualifier, t = title. Entrances: cut | pop | slide | glitch, and for a whole group (a
-// headline) slam | spin; exits: cut | smear. A group may take its own `entrance` and a `rotate` (degrees).
+// headline) slam | spin; exits: cut | smear | fade; `write` shows a line word by word as it is spoken. A group may take its own `entrance` and a `rotate` (degrees).
 // The look comes from the template (format.json brand + captions.style, references/styles.md); the defaults
 // below are deliberately plain.
 // Text always comes from the script, never from whisper (it misspells names).
@@ -76,7 +76,34 @@ const isDark = (c) => { const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim())
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 110; };
 
-const ENTRANCES = ["cut", "pop", "slide", "glitch", "slam", "spin"], EXITS = ["cut", "smear"];
+const ENTRANCES = ["cut", "pop", "slide", "glitch", "slam", "spin", "write"], EXITS = ["cut", "smear", "fade"];
+const norm = (t) => t.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}']/gu, "");
+
+/** write: each token of a line gets the time its word is spoken (transcript.json, matched in order from the
+ *  line's `at`); a token whisper missed sits 0.18 s after the one before. */
+function wordTimes(tokens, words, from, end) {
+  let k = words.findIndex((w) => w.start >= from - 0.3);
+  if (k < 0) k = words.length;
+  const out = [];
+  let prev = from;
+  for (const tok of tokens) {
+    let hit = -1;
+    for (let j = k; j < Math.min(words.length, k + 4); j++) if (norm(words[j].text) === norm(tok)) { hit = j; break; }
+    if (hit >= 0) { prev = Math.max(prev, words[hit].start); k = hit + 1; } else prev += out.length ? 0.18 : 0;
+    out.push(f3(Math.min(end - 0.1, prev)));
+  }
+  return out;
+}
+/** Which tokens of a line belong to one of its `hi` phrases (accent + bold). */
+function hiMask(tokens, hi) {
+  const mask = tokens.map(() => false);
+  for (const ph of [].concat(hi || [])) {
+    const pt = ph.split(/\s+/).map(norm);
+    for (let i = 0; i + pt.length <= tokens.length; i++) if (pt.every((t, j) => norm(tokens[i + j]) === t)) pt.forEach((_, j) => (mask[i + j] = true));
+  }
+  return mask;
+}
+
 // whole-group entrances: the block of lines moves as one (a headline), its lines simply appear on their `at`
 const GROUP_ENTRANCES = ["slam", "spin"];
 
@@ -172,6 +199,8 @@ function build(proj, spec, { width: W, height: H, duration: D }) {
   const top = Math.round((st.top ?? Math.min(0.7, Math.max(0.56, (lay?.headTop ?? 0.41) + 0.245))) * H);
   const groups = [...(spec.groups || [])].sort((a, b) => a.start - b.start);
   const html = [], js = [];
+  const said = readJson(path.join(proj, "transcript.json"), []);
+  const writes = (ln) => (ln.entrance || st.entrance) === "write";
   const line = (gid, li, ln, tag) => {
     const kind = st[ln.style] ? ln.style : "w";
     // {words} in braces are highlighted; titles are shown uppercase: measure what is shown
@@ -181,6 +210,10 @@ function build(proj, spec, { width: W, height: H, duration: D }) {
     const text = esc(ln.text).replace(/\{([^}]*)\}/g, '<span class="hl">$1</span>');
     // a dark line (words on a light card) drops the shadow: a dark halo around dark letters reads as a smudge
     const color = ln.color ? `;color:${ln.color}${isDark(ln.color) ? ";text-shadow:none" : ""}` : "";
+    if (tag === "l" && writes(ln)) {
+      const toks = ln.text.split(/\s+/).filter(Boolean), mask = hiMask(toks, ln.hi);
+      return `<div id="${gid}-${tag}${li + 1}" class="ln ${kind}" style="font-size:${size}px${color}"><span class="tx">${toks.map((t, i) => `<span class="wd${mask[i] ? " hi" : ""}">${esc(t)}</span>`).join(" ")}</span><i class="gl"></i></div>`;
+    }
     return `<div id="${gid}-${tag}${li + 1}" class="ln ${kind}" style="font-size:${size}px${color}"><span class="tx">${text}</span><i class="gl"></i></div>`;
   };
   groups.forEach((cap, gi) => {
@@ -214,10 +247,24 @@ function build(proj, spec, { width: W, height: H, duration: D }) {
       }
       html.push(`<div id="${id}" class="cap"${pos}>\n  ${cap.lines.map((ln, li) => line(id, li, ln, "l")).join("\n  ")}${marks.html ? `\n  ${marks.html}` : ""}\n</div>`);
       js.push(`// ${id}: ${cap.lines.map((l) => l.text).join(" / ")}`, show, ...marks.js);
-      cap.lines.forEach((_, li) => js.push(...entrance(whole ? "cut" : ent, `#${id}-l${li + 1}`, lineAt(cap, li))));
+      cap.lines.forEach((ln, li) => {
+        const sel = `#${id}-l${li + 1}`, at = lineAt(cap, li);
+        if (!writes(ln)) return js.push(...entrance(whole ? "cut" : ln.entrance && ln.entrance !== "write" ? ln.entrance : ent === "write" ? "cut" : ent, sel, at));
+        // write: the line is there, its words blur in one by one as they are said
+        js.push(`tl.set("${sel}", { opacity: 1 }, ${at});`);
+        wordTimes(ln.text.split(/\s+/).filter(Boolean), said, at, cap.end).forEach((t, wi) =>
+          js.push(`tl.fromTo("${sel} .wd:nth-child(${wi + 1})", { opacity: 0, y: 10, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.24, ease: "power2.out", immediateRender: false }, ${t});`));
+      });
     }
     if (whole) js.push(...groupEntrance(ent, `#${id}`, lineAt(cap, 0), rot));
-    if ((cap.exit || st.exit) !== "cut")
+    if (st.shade) {
+      // a soft dark band under the words for the group's stay (style.shade: the gradient's darkest colour)
+      html.push(`<div id="${id}-sh" class="shade"></div>`);
+      js.push(`tl.fromTo("#${id}-sh", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out", immediateRender: false }, ${s});`, `tl.fromTo("#${id}-sh", { opacity: 1 }, { opacity: 0, duration: 0.3, ease: "power2.in", immediateRender: false }, ${f3(e - 0.3)});`);
+    }
+    if ((cap.exit || st.exit) === "fade")
+      js.push(`tl.fromTo("#${id}", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(6px)", duration: 0.25, ease: "power2.in", immediateRender: false }, ${f3(e - 0.25)});`);
+    else if ((cap.exit || st.exit) !== "cut")
       js.push(`tl.fromTo("#${id}", { opacity: 1, x: 0, scaleX: 1, filter: "blur(0px)" }, { opacity: 0, x: 50, scaleX: 1.25, filter: "blur(8px)", duration: 0.16, ease: "power3.in", immediateRender: false }, ${f3(e - 0.16)});`);
     js.push(`tl.set("#${id}", { visibility: "hidden" }, ${e});`);
   });
@@ -261,6 +308,11 @@ function build(proj, spec, { width: W, height: H, duration: D }) {
       ${KINDS.filter((k) => st[k].font).map((k) => `.ln.${k} { font-family: "${st[k].font}", "${st.font}"; }`).join("\n      ")}
       ${KINDS.filter((k) => st[k].upper || st[k].tracking != null).map((k) => `.ln.${k} {${st[k].upper ? " text-transform: uppercase;" : ""}${st[k].tracking != null ? ` letter-spacing: ${st[k].tracking}em;` : ""} }`).join("\n      ")}
       ${KINDS.filter((k) => st[k].box).map((k) => `.ln.${k} .tx { background: ${st[k].box}; padding: ${st[k].boxPad ?? "0.04em 0.26em 0.08em"}; border-radius: ${st[k].boxRadius ?? 0.16}em;${st[k].outline ? "" : " text-shadow: none;"}${st[k].boxShadow ? ` box-shadow: ${st[k].boxShadow};` : ""} }`).join("\n      ")}
+      .wd { display: inline-block; opacity: 0; }
+      .wd.hi { color: ${st.accent}; font-weight: ${st.hiWeight || 700}; }
+      .cap { z-index: 1; }
+      .shade { position: absolute; z-index: 0; left: 0; right: 0; top: ${Math.max(0, top - Math.round(0.12 * H))}px; bottom: 0; opacity: 0;
+        background: linear-gradient(180deg, transparent, ${st.shade || "transparent"} 55%); }
       .gl { position: absolute; left: -6%; right: -6%; top: 18%; bottom: 18%; opacity: 0; pointer-events: none;
         background: repeating-linear-gradient(90deg, ${st.accent} 0 22px, rgba(255, 255, 255, 0.9) 22px 30px,
           ${st.accent}8c 30px 52px, transparent 52px 60px, rgba(255, 255, 255, 0.7) 60px 64px, transparent 64px 78px); }

@@ -11,7 +11,7 @@
 //                start defaults to the intro's sub drop, else the end of the hook sentence (a dry cold open);
 //                a bed shorter than the video is looped on its full-level body with 2 s crossfades
 //   "cues"       "auto": derived from shots.json (shots skill): on every panel slide a whoosh away (out whip|lift)
-//                and a swoop in (in whip|drop); a riser peaking on every leak; with an intro push-in, a click on
+//                and a swoop in (in whip|drop), a swoop on every rise and reveal; a riser peaking on every leak; with an intro push-in, a click on
 //                frame 1, a sub drop (music enters) and a noise build into the flash. Omit for none.
 //   "intro"      { "sweep"? } override where the sub drop lands
 //   "accents"    YOUR picks: [{ "t" (where it peaks), "role" | "src" (+ "peak"), "gain"? dB, "why" }]
@@ -93,6 +93,12 @@ function autoCues(shots, pool, intro, words, captions, picked, D) {
   }
   // a paper pass: the page sound peaks as the sheet covers the frame (the cut)
   for (const p of shots?.panels || []) if (p.in === "paper") hits.push({ at: p.start, kind: "paper", prio: 3 });
+  // rise (a scene pushes up over the presenter) and reveal (back onto the presenter, out of a blur): a swoop
+  // peaking mid-move; the 16:9 tutorial template's main transitions (shots skill, panel-transitions.md)
+  for (const p of ps) {
+    if (p.in === "rise") hits.push({ at: p.start + 0.18, kind: "swoop", prio: 2 });
+    if (p.out === "reveal") hits.push({ at: p.end + 0.12, kind: "slide", prio: 2 });
+  }
   for (const t of leakTimes(shots || {})) hits.push({ at: t, kind: intro && Math.abs(t - intro.end) < 0.05 && pool?.build?.length ? "build" : "leak", prio: 3 });
   if (picked.length)
     [...(captions?.groups || [])].sort((a, b) => a.start - b.start).forEach((cap, gi) => {

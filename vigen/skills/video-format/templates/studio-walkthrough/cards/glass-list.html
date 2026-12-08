@@ -1,0 +1,65 @@
+<!-- Side card: a dark glass card beside the presenter (the camera has slid them left), rows that appear one per
+     spoken item (icon, label, value), the current row bright and the earlier ones dimmed, and an optional total
+     row whose value counts/changes and lands in bold orange ("Total ≈ 2 hours"). Measured at 1920×1080 (the
+     card fills the side rect 920×700 at x 920, y 180): radius 28, 2 px light rim; rows Inter 400 ≈ 44 px with the
+     value right-aligned, pitch ≈ 92 px, starting 70 px in; the total row under a hairline, value 700 #FCA458.
+     A light sweep runs round the rim once as the card lands.
+
+     Copy into the project's cards/, set ROWS (icon glyph, label, value, at) and TOTAL (label, values: [[text,
+     at], …]) from transcript.json. Place it with the shots layout "side", in "pop" or "blur", out "reveal"; in cards.json give it
+     "size": { "w": 920, "h": 700 } (the side rect) and "bg": "transparent". -->
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/fonts/Inter.ttf"); }
+  .gs-root { position: absolute; inset: 0; font-family: "Inter"; color: #F4F1EC; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(135deg, rgba(10,10,14,0.95), rgba(44,44,50,0.88));
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,0.14); }
+  .gs-sweep { position: absolute; inset: -2px; border-radius: 30px; padding: 2px; opacity: 0;
+    background: conic-gradient(from var(--a, 0deg), transparent 0 80%, rgba(255,236,220,0.9) 88%, transparent 96%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .gs-row { position: absolute; left: 70px; right: 70px; height: 70px; display: flex; align-items: center; gap: 26px; font-size: 44px; font-weight: 400; opacity: 0; }
+  .gs-row .ic { width: 44px; text-align: center; color: rgba(255,255,255,0.7); font-size: 34px; }
+  .gs-row .lb { flex: 1; }
+  .gs-row .v { font-variant-numeric: tabular-nums; }
+  .gs-line { position: absolute; left: 70px; right: 70px; height: 2px; background: rgba(255,255,255,0.12); opacity: 0; }
+  .gs-total { position: absolute; left: 70px; right: 70px; height: 80px; display: flex; align-items: center; font-size: 40px; opacity: 0; }
+  .gs-total .lb { flex: 1; }
+  .gs-total .v { font-weight: 700; color: #FCA458; font-size: 56px; }
+</style>
+<div class="gs-root" id="gs-root"><div class="gs-sweep" id="gs-sweep"></div></div>
+<script>
+  // ── edit these (video seconds) ──
+  const ROWS = [
+    { icon: "▤", label: "Planning", value: "30 min", at: S + 0.3 },
+    { icon: "▦", label: "Four options", value: "20 min", at: S + 1.4 },
+    { icon: "✦", label: "Animations", value: "30 min", at: S + 2.6 },
+  ];
+  const TOTAL = { label: "Total", values: [["1h 20m", S + 3.6], ["≈ 1.5 hours", S + 4.4]] }; // or null
+
+  const q = (s) => CARD + " " + s;
+  const root = document.querySelector(q("#gs-root"));
+  const PITCH = 92, TOP = 70;
+  root.insertAdjacentHTML("beforeend", ROWS.map((r, i) => `<div class="gs-row" id="gs-r${i}" style="top:${TOP + i * PITCH}px"><span class="ic">${r.icon}</span><span class="lb">${r.label}</span><span class="v">${r.value}</span></div>`).join(""));
+  if (TOTAL) {
+    const y = TOP + ROWS.length * PITCH + 30;
+    root.insertAdjacentHTML("beforeend", `<div class="gs-line" id="gs-line" style="top:${y}px"></div><div class="gs-total" id="gs-total" style="top:${y + 18}px"><span class="lb">${TOTAL.label}</span><span class="v" style="display:grid;justify-items:end">${TOTAL.values.map(([text], k) => `<span id="gs-tv${k}" style="grid-area:1/1;opacity:0">${text}</span>`).join("")}</span></div>`);
+  }
+  // the sweep runs once round the rim as the card lands
+  tl.fromTo(q("#gs-sweep"), { opacity: 1, "--a": "0deg" }, { "--a": "360deg", duration: 1.1, ease: "power1.inOut", immediateRender: false }, S + 0.05);
+  tl.set(q("#gs-sweep"), { opacity: 0 }, S + 1.15);
+  ROWS.forEach((r, i) => {
+    tl.fromTo(q(`#gs-r${i}`), { opacity: 0, y: 12, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.3, ease: "power2.out", immediateRender: false }, r.at);
+    // the earlier rows dim when the next one arrives
+    if (i) tl.to(q(`#gs-r${i - 1}`), { opacity: 0.55, duration: 0.25 }, r.at);
+  });
+  if (TOTAL) {
+    const t0 = TOTAL.values[0][1];
+    tl.to(q(`#gs-r${ROWS.length - 1}`), { opacity: 0.55, duration: 0.25 }, t0);
+    tl.fromTo(q("#gs-line"), { opacity: 0 }, { opacity: 1, duration: 0.2, immediateRender: false }, t0 - 0.1);
+    tl.fromTo(q("#gs-total"), { opacity: 0, y: 12, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.3, ease: "power2.out", immediateRender: false }, t0);
+    // one value at a time (seek-safe: each is its own span, shown on its time, hidden at the next)
+    TOTAL.values.forEach(([, at], k) => {
+      tl.set(q(`#gs-tv${k}`), { opacity: 1 }, at);
+      if (k < TOTAL.values.length - 1) tl.set(q(`#gs-tv${k}`), { opacity: 0 }, TOTAL.values[k + 1][1]);
+    });
+  }
+</script>

@@ -45,9 +45,10 @@ say what the lipsync costs before spending credits. The one exception: a templat
    and ask again there, then stop.
 1. **Script.** Given only a topic, write the script in the user's language at the asked length (Vietnamese
    ≈ 17 characters per second of speech, English ≈ 2.5 words per second: 15 s ≈ 250 characters / 35–40
-   words). Show it and get a yes before anything costs credits.
+   words). Clean, finished sentences: no fillers ("um", "uh", "you know", "like", restarts); they make the
+   lipsync glance off the lens (vigen SKILL.md). Show it and get a yes before anything costs credits.
 2. **Template.** The workspace's `formats/*/` plus the built-in `<skill>/templates/*/` (koi-explainer,
-   quick-take, garden-storytime, verdict-board, tutorial, brand-building, desk-collage, ranking-products). When the request names one (`template: <name>`, or a handoff's
+   quick-take, garden-storytime, verdict-board, tutorial, brand-building, desk-collage, ranking-products, studio-walkthrough). When the request names one (`template: <name>`, or a handoff's
    `template`), use it without asking; else offer them with the first paragraph of each FORMAT.md. Copy a
    built-in template (with its `cards/`) into `formats/<name>/` before using it. The template sets the aspect
    ratio (9:16) and the look, so don't ask about either.

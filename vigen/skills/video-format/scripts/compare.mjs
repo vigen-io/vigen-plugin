@@ -33,8 +33,9 @@ if (proj) {
   const rd = (f) => (fs.existsSync(path.join(proj, f)) ? JSON.parse(fs.readFileSync(path.join(proj, f), "utf8")) : null);
   const sh = rd("shots.json"), cap = rd("captions.json"), words = rd("transcript.json");
   if (sh && T.presenterShare != null) {
-    // presenter alone = no panel, or a "behind" panel (he stays the subject); card, split and full show media
-    const covered = (sh.panels || []).filter((p) => !["behind", "over"].includes(p.layout || "behind")).reduce((s, p) => s + (p.end - p.start), 0);
+    // presenter on screen = no panel, or a panel that leaves them the subject: behind, over (in front of them) and
+    // side (a card beside them); card, split and full show media
+    const covered = (sh.panels || []).filter((p) => !["behind", "over", "side"].includes(p.layout || "behind")).reduce((s, p) => s + (p.end - p.start), 0);
     check("presenter alone (no media on screen)", 1 - covered / meta.duration, Array.isArray(T.presenterShare) ? T.presenterShare : [0, T.presenterShare]);
   }
   if (cap && words && T.subtitleCoverage != null) {

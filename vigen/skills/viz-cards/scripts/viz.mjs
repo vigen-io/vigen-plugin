@@ -94,7 +94,9 @@ async function main() {
   const size = cardSize(proj, spec);
   const panels = readJson(path.join(proj, "shots.json"), {}).panels || [];
   for (const c of spec.cards.filter((x) => !only.size || only.has(x.id))) {
-    const { file, comp } = writeCard(proj, c, { size, accent: spec.accent, statColor: spec.statColor });
+    // a card may carry its own size (a side card, a corner widget) over the project's
+    const own = c.size ? { w: c.size.w, h: c.size.h, sh: c.size.safe ?? c.size.h } : size;
+    const { file, comp } = writeCard(proj, c, { size: own, accent: spec.accent, statColor: spec.statColor });
     const p = panels.find((x) => x.comp === comp);
     const note = !p ? ` — not placed yet: shots.json panel { "comp": "${comp}", "start": ${c.start}, "end": ${c.end} }`
       : Math.abs(p.start - c.start) > 0.01 ? ` — ! its panel starts at ${p.start}s, the card at ${c.start}s: give them the same start` : "";

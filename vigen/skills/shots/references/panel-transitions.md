@@ -31,6 +31,17 @@ the swap, and a part seam on it, happen under the paper; then it lifts off the t
 and the new panel shows through mid-entrance. A paper-collage cut (desk-collage's desk → posters); it counts as
 hiding a seam. Sound: a soft page turn (sound skill, role `paper`, placed by `cues: "auto"`).
 
+## Rise and reveal (16:9 tutorials)
+| Move | Look | Timing |
+|---|---|---|
+| `rise` in | pushes up from below, blurred; onto a `full` panel the presenter is pushed up and blurred under it | 0.45 s, expo.out |
+| `reveal` out | the panel cuts away onto a heavily blurred presenter that sharpens | 0.4 s, sine.out, from `end` |
+| `blur` in / out | a blur dissolve (opacity + 20 px blur, slight scale) | 0.35 s in, 0.3 s out |
+
+| `pip` in / out | a picture-in-picture of the live take (src the plate, `mediaStart` = start) shrinks from the full frame into its box, `mediaZoom` zooming onto the face; out grows it back to full frame and hands back to the presenter seamlessly. Built as a full-frame panel whose video is transformed onto the face and clipped to the box (`clip-path` on the video, never on the panel: the renderer drops clipped panels' video); never tween left/top/width/height (whole-pixel judder, lint error) | 0.6 s, power3.inOut |
+
+Whoosh on rise and reveal; nothing on blur.
+
 ## Others
 `fade` (0.25–0.3 s) for calm content, `pop` (scale 0.82 → 1, back.out) for a single object, `shrink` out
 (0.22 s) to dismiss.

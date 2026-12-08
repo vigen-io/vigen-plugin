@@ -12,8 +12,16 @@ captions.json `style` overrides them; a group's `top` / `exit` and a line's `siz
 | `maxWidth` | 940 | px a line may take before its size shrinks to fit |
 | `accent` | `#ffffff` | `b`'s colour unless `b.color`; the glitch streak's colour |
 | `highlight` | `accent` | colour of `{words in braces}` inside any line (`subtitles.mjs` adds the braces from `highlights.json`) |
-| `entrance` | `cut` | `cut` (appears), `pop` (scale 0.6 → 1, back.out, 0.3 s), `slide` (rises 40 px, 0.3 s), `glitch` (smears in from the left with a stepped scan and a pixel streak, 0.26 s) |
-| `exit` | `cut` | `cut` (gone at `end`), `smear` (smears right with blur, 0.16 s, gone at `end`) |
+| `entrance` | `cut` | `cut` (appears), `pop` (scale 0.6 → 1, back.out, 0.3 s), `slide` (rises 40 px, 0.3 s), `glitch` (smears in from the left with a stepped scan and a pixel streak, 0.26 s), `write` (word by word as spoken, below) |
+| `exit` | `cut` | `cut` (gone at `end`), `smear` (smears right with blur, 0.16 s, gone at `end`), `fade` (fades out with a little blur, 0.25 s) |
+| `shade` | none | a CSS colour: a soft dark band from just above the first line to the bottom, in and out with each group |
+| `hiWeight` | 700 | the weight of `hi` words in `write` lines |
+
+### `write` entrance
+A line's words blur in one by one at the moments they are spoken (matched in order from the line's `at`
+against transcript.json; a word whisper missed comes 0.18 s after the one before). `"hi": "way simpler"`
+(a phrase or a list) draws those words in the accent colour at `hiWeight`. Set it for the template
+(`entrance: "write"`) or per line (`"entrance": "write"`).
 
 ## Per group
 

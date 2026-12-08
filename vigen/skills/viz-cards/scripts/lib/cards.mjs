@@ -207,9 +207,14 @@ function htmlFragment(c, ctx) {
   const css = [...raw.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
   const code = [...raw.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n");
   const markup = raw.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "").replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "").trim();
+  // the fragment's CSS is scoped to its own card (native nesting under #card-<id>): a short class name in one card
+  // (.box, .pl, .on) would otherwise restyle every other card and ui-demo screen on the stage. @font-face stays global.
+  const faces = (css.match(/@font-face\s*\{[^}]*\}/g) || []).join("\n");
+  const rules = css.replace(/@font-face\s*\{[^}]*\}/g, "").trim();
+  const scoped = `${faces}\n#card-${id} {\n${rules}\n}`;
   return {
-    html: markup, css,
-    // `bg` on an html card: any CSS background, e.g. "transparent" for drawings over the shot (shots layout `over`)
+    html: markup, css: scoped,
+    // bg: a theme name (dark | light) or any CSS background ("transparent" for an overlay over the presenter)
     ...(c.bg && !THEMES[c.bg] ? { bg: c.bg } : {}),
     // the fragment's script runs with S/E (the card's start/end on the VIDEO clock, as in cards.json), CARD (root
     // selector), W/H (card px), SH (safe height) and a `tl` that takes video-clock times (shifted onto the card)

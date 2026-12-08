@@ -1,0 +1,158 @@
+{
+  "name": "studio-walkthrough",
+  "guide": "FORMAT.md",
+  "aspect": "16:9",
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "targets": {
+    "cutsPerMin": [
+      3,
+      9
+    ],
+    "medianShot": [
+      3,
+      12
+    ],
+    "maxShot": 100,
+    "flashesPerMin": [
+      0,
+      0
+    ],
+    "presenterShare": [
+      0.28,
+      0.45
+    ],
+    "bedBelowVoice": [
+      7,
+      14
+    ]
+  },
+  "layouts": {
+    "presenter": 0.33,
+    "side": 0.02,
+    "full-brand": 0.15,
+    "full-ui-light": 0.18,
+    "full-screen-dark": 0.32
+  },
+  "brand": {
+    "font": "Inter",
+    "accent": "#FCA458",
+    "statColor": "#FCA458",
+    "ink": "#F4F1EC",
+    "glass": {
+      "bg": "linear-gradient(135deg, rgba(14,14,18,0.92), rgba(40,40,46,0.82))",
+      "rim": "rgba(255,255,255,0.16)",
+      "r": 28
+    },
+    "bg": "linear-gradient(180deg, #000208 0%, rgba(0,2,8,0) 32%), repeating-linear-gradient(90deg, rgba(255,214,180,0) 0 52px, rgba(255,214,180,0.11) 52px 54px), linear-gradient(180deg, #000208 0%, #01030a 40%, #0a0a0d 65%, #26190f 79%, #4c2714 88%, #7e3d18 100%)"
+  },
+  "shots": {
+    "frames": {
+      "wide": 1,
+      "punch": 1.25,
+      "tight": 1.45
+    },
+    "in": "rise",
+    "out": "reveal",
+    "side": {
+      "faceAt": 0.27,
+      "ease": 0.5,
+      "rect": {
+        "x": 920,
+        "y": 180,
+        "w": 920,
+        "h": 700,
+        "r": 28
+      }
+    },
+    "pip": {
+      "rect": {
+        "x": 48,
+        "y": 752,
+        "w": 280,
+        "h": 280,
+        "r": 28
+      },
+      "zoom": 1.9
+    },
+    "ring": "#FCA458"
+  },
+  "captions": {
+    "style": {
+      "font": "Inter",
+      "fonts": [
+        {
+          "family": "Inter",
+          "file": "formats/studio-walkthrough/fonts/Inter.ttf",
+          "weight": "100 900"
+        },
+        {
+          "family": "Newsreader",
+          "file": "formats/studio-walkthrough/fonts/Newsreader.ttf",
+          "weight": "200 800"
+        }
+      ],
+      "top": 0.785,
+      "maxWidth": 1150,
+      "entrance": "write",
+      "exit": "fade",
+      "hiWeight": 700,
+      "shade": "rgba(0,0,0,0.55)",
+      "w": {
+        "size": 46,
+        "weight": 400,
+        "color": "#ffffff"
+      },
+      "b": {
+        "size": 46,
+        "weight": 700,
+        "outline": "transparent"
+      },
+      "s": {
+        "size": 26,
+        "weight": 500,
+        "color": "rgba(255,255,255,0.6)"
+      },
+      "t": {
+        "size": 72,
+        "weight": 500,
+        "color": "#ffffff"
+      }
+    },
+    "top": {
+      "presenter": 0.785,
+      "behind": 0.785,
+      "over": 0.785,
+      "side": 0.785,
+      "full": 0.88
+    }
+  },
+  "cards": {
+    "size": {
+      "w": 1920,
+      "h": 1080
+    }
+  },
+  "sound": {
+    "bgm": {
+      "below": 14
+    },
+    "cues": "auto",
+    "captionSfx": []
+  },
+  "pace": {
+    "wordsPerMin": 259,
+    "subtitledShareOfPresenterLines": 0.3,
+    "chapterEvery": [
+      90,
+      150
+    ],
+    "widgetEvery": [
+      20,
+      40
+    ]
+  },
+  "cover": false
+}

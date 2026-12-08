@@ -58,6 +58,13 @@ These come without a code prefix. Match on the message.
 | `Không có nội dung để đọc` | The TTS text has nothing speakable (only emoji or symbols). | Ask for real text. |
 | `Voice not found` / `Avatar not found` / `Avatar has no image` | The koi points to a voice or avatar that no longer exists (for example deleted on the web). | Re-create it with `koi set-voice` / `koi set-avatar` (that koi's saved frame and voice sample can be reused). |
 | `Asset must be an image file` | The frame isn't an image. | Ask for a JPG, PNG or WebP photo. |
+
+`CONSENT_REQUIRED` (from `vigen.mjs`, nothing was uploaded): the command makes a new avatar or voice and has no
+`--consent`. Ask the user the *Consent* question in SKILL.md § 3 (their own face/voice, or someone who gave
+permission), then rerun with `--consent self` or `--consent permission`. If it's someone else without
+permission, or a public figure, don't make it: Vigen's Acceptable Use Policy (https://vigen.io/acceptable-use)
+doesn't allow it. vi: "Vigen chỉ cho phép dùng khuôn mặt và giọng nói của chính bạn, hoặc của người đã cho phép
+bạn." en: "Vigen only allows your own face and voice, or those of someone who gave you permission."
 | `Not authorized` | The file belongs to another account (for example a different API key). | Upload it again with the current key. |
 | `Internal server error` | Unexpected server failure (for example the transcription, isolation or TTS service is down). | Retry once after a short wait. If it fails again, tell the user it's a Vigen-side problem and to try later. |
 

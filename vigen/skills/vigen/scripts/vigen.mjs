@@ -7,15 +7,18 @@
 //   node vigen.mjs isolate <audioFile> --out <file>
 //   node vigen.mjs transcribe <audioFile> [--language xx]
 //   node vigen.mjs koi list [--dir vigen-koi]
-//   node vigen.mjs koi create --name N --frame IMG --clip WAV --language xx
+//   node vigen.mjs koi create --name N --frame IMG --clip WAV --language xx --consent self|permission
 //                  --transcription T [--clip-asset ID] [--isolated] [--source F]
 //                  [--description D] [--dir vigen-koi]
-//   node vigen.mjs koi set-avatar <koiDir> [--frame IMG]
-//   node vigen.mjs koi set-voice <koiDir> --clip WAV --language xx
+//   node vigen.mjs koi set-avatar <koiDir> [--frame IMG --consent self|permission]
+//   node vigen.mjs koi set-voice <koiDir> --clip WAV --language xx --consent self|permission
 //                  --transcription T [--clip-asset ID] [--isolated] [--source F]
 //   node vigen.mjs koi add-look <koiDir> --look NAME [--template T] (--frame IMG | --avatar ID)
+//                  [--consent self|permission]
 //     (another avatar of the same koi: a different set, pose or angle; with --template it is named
 //     T-NAME and lipsynced with --look T-NAME; --avatar adopts an avatar already on the account)
+//     (--consent: the user's answer that the face / voice is their own or used with the person's permission,
+//     Vigen's Acceptable Use Policy; a look and a rebuilt avatar reuse the answer saved on the koi)
 //   node vigen.mjs koi looks <koiDir> [--template T]
 //     (a template's looks of this koi: saved here, and on the account but not in this folder)
 //   node vigen.mjs lipsync --koi <koiDir> [--look NAME] (--text T | --audio FILE) [--name N]
@@ -106,6 +109,29 @@ function need(flags, name) {
   }
   return value;
 }
+
+// ── consent ─────────────────────────────────────────────────────────────────
+
+// Vigen's Acceptable Use Policy: every face and voice made into an avatar or a cloned voice is the user's own
+// ("self") or used with that person's permission ("permission"). --consent carries the user's answer; the
+// script never assumes it. A koi keeps the answer in koi.json (consent.face / consent.voice), so a look of the
+// same person, or the same frame rebuilt, doesn't ask again; a new photo or a new voice clip always does.
+const CONSENT_VALUES = ["self", "permission"];
+const AUP_URL = "https://vigen.io/acceptable-use";
+
+function consentFor(flags, what, saved) {
+  const value = flags.consent;
+  if (value === undefined && saved) return saved;
+  if (typeof value === "string" && CONSENT_VALUES.includes(value)) return value;
+  throw new VigenError(
+    "CONSENT_REQUIRED",
+    `Ask the user to confirm the ${what}: their own (--consent self), or used with that person's permission ` +
+      `(--consent permission). Public figures and anyone who hasn't agreed are not allowed: ${AUP_URL}`,
+    { what, accepted: CONSENT_VALUES },
+  );
+}
+
+const consentRecord = (value) => ({ value, at: new Date().toISOString() });
 
 // ── credentials ─────────────────────────────────────────────────────────────
 
@@ -356,6 +382,8 @@ async function koiCreate(flags) {
   const clip = need(flags, "clip");
   need(flags, "language");
   need(flags, "transcription");
+  // asked before anything is uploaded
+  const consent = consentFor(flags, "face in the photo and the voice in the recording");
   const dir = flags.dir || DEFAULT_KOI_DIR;
 
   let slug = slugify(name);
@@ -369,6 +397,7 @@ async function koiCreate(flags) {
     avatar: null,
     voice: null,
     videos: [],
+    consent: { face: consentRecord(consent), voice: consentRecord(consent) },
   };
   const avatar = await createAvatar(name, frame);
   koi.avatar = { ...avatar, frame: await copyInto(koiDir, frame, "frame") };
@@ -390,12 +419,15 @@ async function koiSetAvatar(koiDir, flags) {
   const koi = await readKoi(koiDir);
   const frame = flags.frame || (koi.avatar?.frame && path.join(koiDir, koi.avatar.frame));
   if (!frame) throw new VigenError("BAD_ARGS", "Missing --frame");
+  // a new photo may be someone else: ask again; the saved frame rebuilt keeps the koi's answer
+  const consent = consentFor(flags, "face in the photo", flags.frame ? null : koi.consent?.face?.value);
   const avatar = await createAvatar(koi.name, frame);
   const savedFrame =
     path.resolve(frame) === path.resolve(koiDir, koi.avatar?.frame ?? "")
       ? koi.avatar.frame
       : await copyInto(koiDir, frame, "frame");
   koi.avatar = { ...avatar, frame: savedFrame };
+  if (flags.consent || !koi.consent?.face) koi.consent = { ...koi.consent, face: consentRecord(consent) };
   await writeKoi(koiDir, koi);
   return { koiDir, koi };
 }
@@ -441,6 +473,9 @@ async function koiAddLook(koiDir, flags) {
     const prevHash = prev.frameHash ?? (prevFile && existsSync(prevFile) ? await sha256(prevFile) : null);
     if (prevHash === frameHash) return { koiDir, look, avatar: prev, reused: true };
   }
+  // a look is the same person as the koi, so it reuses the koi's answer; a koi made before answers were
+  // saved asks once, and the answer is kept on the koi for its next looks
+  const consent = avatar ? null : consentFor(flags, "face in the look's photo", koi.consent?.face?.value);
   avatar ??= await createAvatar(`${look} (${koi.name})`, frame);
   const saved = path.join("looks", look + path.extname(frame).toLowerCase());
   if (path.resolve(frame) !== path.resolve(koiDir, saved)) {
@@ -450,7 +485,8 @@ async function koiAddLook(koiDir, flags) {
   // re-read just before writing: another add-look may have saved its look while this avatar was being made
   const fresh = await readKoi(koiDir);
   const replaced = fresh.looks?.[look];
-  fresh.looks = { ...(fresh.looks ?? {}), [look]: { ...avatar, ...tag, frame: saved, frameHash, createdAt: new Date().toISOString() } };
+  fresh.looks = { ...(fresh.looks ?? {}), [look]: { ...avatar, ...tag, frame: saved, frameHash, ...(consent ? { consent } : {}), createdAt: new Date().toISOString() } };
+  if (consent && !fresh.consent?.face) fresh.consent = { ...fresh.consent, face: consentRecord(consent) };
   await writeKoi(koiDir, fresh);
   // the look's old avatar stays on the account: deleting an avatar also deletes every lipsync job made with it
   return { koiDir, look, avatar: fresh.looks[look], ...(replaced?.id && replaced.id !== avatar.id ? { replacedAvatar: replaced.id } : {}) };
@@ -513,8 +549,10 @@ function avatarFor(koi, koiDir, look) {
 
 async function koiSetVoice(koiDir, flags) {
   const koi = await readKoi(koiDir);
+  const consent = consentFor(flags, "voice in the recording");
   const voice = await cloneVoice(koi.name, flags);
   koi.voice = { ...voice, clip: await copyInto(koiDir, need(flags, "clip"), "voice-sample") };
+  koi.consent = { ...koi.consent, voice: consentRecord(consent) };
   await writeKoi(koiDir, koi);
   return { koiDir, koi };
 }

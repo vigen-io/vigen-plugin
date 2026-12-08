@@ -28,7 +28,7 @@ x0 = min(r[1] for r in rows)
 x1 = max(r[2] for r in rows)
 
 # Head: rows from the top until the span widens past ~1.6x the narrowest head row (shoulders start).
-head_rows = [r for r in rows if r[0] < top + 0.35 * h]
+head_rows = [r for r in rows if r[0] < top + (0.35 if h > w else 0.7) * h]
 head_w = None
 neck_y = None
 widths = []
@@ -41,6 +41,21 @@ for (y, wd) in widths:
     if y > top + 0.05 * h and wd > peak * 1.6:
         neck_y = y
         break
+# No neck that way (a 16:9 desk frame: the head fills ~45 % of the height, so the top 12 % is only the crown):
+# scale by the head itself. The head widens row by row, narrows into the neck, then the shoulders spread: the
+# neck is the narrowest row after the outline first drops below 85 % of the widest head row, before it spreads
+# past 1.4x that width. Portrait frames the first rule handles are measured exactly as before.
+if neck_y is None:
+    hp, narrowing = 0, None
+    for i, (y, wd) in enumerate(widths):
+        if narrowing is None:
+            if hp and wd < 0.85 * hp and y > top + 0.5 * hp:
+                narrowing = i
+            hp = max(hp, wd)
+        elif wd > 1.4 * hp:
+            neck_y = min(widths[narrowing:i], key=lambda r: r[1])[0]
+            peak = hp
+            break
 if neck_y is None:
     neck_y = top + int(0.2 * h)
 head_w = peak
