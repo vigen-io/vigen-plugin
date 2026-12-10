@@ -24,7 +24,7 @@ something the CLI doesn't cover: `node vigen.mjs rpc <method> '<inputJson>' '<ma
 `subscriptionTier` is `"free"` on the free plan, one job at a time. Lipsync
 costs 1 credit per second and TTS 0.0064 credits per character, both taken
 when the request is made and refunded if it fails (a cancelled lipsync job
-included). Credits expire with the plan. One TTS or image generation runs per
+included). Credits expire with the plan. One TTS generation runs per
 account at a time; `vigen.mjs` waits out `GENERATION_IN_PROGRESS` by itself.
 
 ## Uploads
@@ -51,20 +51,6 @@ size: 720x1280 (portrait) or 1280x720 (landscape).
 | method | input | result |
 |---|---|---|
 | `getTemplateHandoff` | `{ handoffId }`, mappings `{ avatar: { image: 1 }, voice: 1, voiceSample: 1, reference: 1 }` | `{ template?, referenceAssetId?, avatarId, voiceId?, voiceSampleAssetId?, language, text, avatar, voice, voiceSample, reference }`: what the user picked in a template's Recreate wizard on vigen.io. A template slug, or (no `template`) a video the user uploaded to learn a new template's style from. `text` is what they typed: a finished script or just an idea. Only the account that made it can read it. `vigen.mjs handoff <id>` wraps this. |
-
-## Image generation
-
-| method | input | result |
-|---|---|---|
-| `generateImage` | `{ prompt, referenceAssetIds?, model?, aspectRatio?, imageSize? }` | `{ asset, credits, model, usage, text? }`: a generated image saved as an image asset (usable as `createAvatar`'s `imageAssetId`) |
-
-- `referenceAssetIds`: up to 6 of the user's own image assets (uploads or earlier results), sent in order.
-- `model`: optional, the default model when left out; `imagegen.mjs` sets it from `--model standard | pro | lite`
-  (`lite` is 1K only).
-  `aspectRatio` default `9:16`; `imageSize` `1K | 2K | 4K`, default `2K`.
-- Charged in credits after the image is saved (`credits` in the result). A blocked or failed generation costs
-  nothing. Before generating, the balance must cover an estimate of one image (`imagegen.mjs estimate`).
-- The image-gen skill's `imagegen.mjs` wraps this (and the user's-own-key path).
 
 ## Voice
 

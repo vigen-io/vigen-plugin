@@ -1,8 +1,8 @@
 {
   "name": "vigen",
   "displayName": "Vigen",
-  "version": "0.2.13",
-  "description": "Talking-avatar videos with Vigen: a koi (avatar + cloned voice) lipsyncs the script, then a layered HyperFrames edit (camera, captions, cards, stock media, UI demos, sound) in a video template's style, with Gemini image generation for the koi's looks.",
+  "version": "0.2.14",
+  "description": "Talking-avatar videos with Vigen: a koi (avatar + cloned voice) lipsyncs the script, then a layered HyperFrames edit (camera, captions, cards, stock media, UI demos, sound) in a video template's style, with image generation for the koi's looks on the user's own Gemini key.",
   "author": {
     "name": "Vigen",
     "url": "https://vigen.io"

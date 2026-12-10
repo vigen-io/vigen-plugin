@@ -20,8 +20,8 @@ it cuts between the two lying looks (`overhead` for the hook, `overhead-b` from 
    `garden-storytime-<look>`, and the koi's avatars for this template on the account (`onAccount`, brought in free
    with `koi add-look … --avatar <id>`). Show them and offer them first: they serve every video in this template.
    Generate only the missing ones, or the ones the user turns down.
-2. For the rest, with the **image-gen** skill (its § 3 formula): say how to pay (Vigen credits or their own Gemini
-   key) and the cost (4 standard images at 1K ≈ 88 credits on Vigen, plus any retakes), and get a yes. The
+2. For the rest, with the **image-gen** skill (its § 3 formula), on the user's own Gemini key: say the cost (4
+   standard images at 1K ≈ 0.28 USD on their key, plus any retakes) and get a yes. The
    koi wears their own clothes from their photo (`{{outfit}}`, image-gen § 3), finished with plain trousers or
    jeans for the full-length lying and seated looks, the same in all four; the shots' lilac knit and light
    jeans only if the user asks for them. Real photos of the user lying on a lawn and sitting in a garden make

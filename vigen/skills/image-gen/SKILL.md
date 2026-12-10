@@ -1,6 +1,6 @@
 ---
 name: image-gen
-description: Generate images with Vigen's image generation API (paid in Vigen credits), or locally with the user's own Gemini API key. Mainly for koi "looks": the user's koi in another set, pose, outfit or camera angle (lying on a lawn shot from above, seated in a garden, a low-angle close-up), kept as the same person from their koi photo, so a template with several camera setups can lipsync each one. Also for a still a template asks to be generated. Use when a template needs koi looks, or the user asks to generate or edit an image, or to set up their own Gemini key.
+description: Generate images locally with the user's own Gemini API key (Google bills them; Vigen doesn't generate images). Mainly for koi "looks": the user's koi in another set, pose, outfit or camera angle (lying on a lawn shot from above, seated in a garden, a low-angle close-up), kept as the same person from their koi photo, so a template with several camera setups can lipsync each one. Also for a still a template asks to be generated. Use when a template needs koi looks, or the user asks to generate or edit an image, or to set up their own Gemini key.
 ---
 
 # Image generation
@@ -12,38 +12,32 @@ failure:
 node <skill>/scripts/imagegen.mjs auth status
 node <skill>/scripts/imagegen.mjs estimate [--model standard|pro|lite] [--size 1K|2K|4K] [--refs N]
 node <skill>/scripts/imagegen.mjs generate --prompt-file <p.txt> --out <file.png> \
-  [--ref <img>|asset:<id>]... [--aspect 9:16] [--size 1K] [--model standard|pro|lite] [--via vigen|gemini]
+  [--ref <img>]... [--aspect 9:16] [--size 1K] [--model standard|pro|lite]
 ```
 
-## 1. Who pays (first use)
+## 1. Their Gemini key (first use)
 
-`auth status` shows both ways:
+Images are made from the user's computer with Google's Gemini API on **their own key**, and Google bills them
+directly. Nothing goes through Vigen, and Vigen credits don't pay for images: Vigen doesn't generate images.
 
-- **Vigen credits** (`vigen`): Vigen's image generation API, on the user's Vigen account (the **vigen**
-  skill's API key). The expected credits are held when the request starts and settled to what Gemini billed
-  (the result says how many). A failed request costs nothing; a blocked one (no image) costs the few tokens
-  Gemini read and thought, usually well under a credit. One image at a time per account. `estimate` gives
-  the expected credits.
-- **Their own Gemini key** (`gemini`): the image is made from their computer with Google's Gemini API, which
-  bills them directly; nothing goes through Vigen. Keys come
-  from https://aistudio.google.com/apikey. `auth set-gemini <key>` checks the key and saves it to
-  `~/.config/vigen/gemini.json` (readable only by the user); `GEMINI_API_KEY` in the environment overrides
-  it. Once saved, don't repeat the key back or log it.
+`auth status` says whether a key is set. Without one, tell the user (in their language) that images need their own
+free Gemini API key from https://aistudio.google.com/apikey (Google bills generated images to that
+account), and what one image costs (`estimate` → `usd`). `auth set-gemini <key>` checks the key and saves it
+to `~/.config/vigen/gemini.json` (readable only by the user); `GEMINI_API_KEY` in the environment overrides it.
+Once saved, don't repeat the key back or log it.
 
-Without `--via`, a saved Gemini key is used (the user added it to use it), else Vigen credits. The first
-time, ask which way they want (in their language), with what one image costs each way (`estimate`: `credits`
-for Vigen, `usd` on their key).
+No key and the user doesn't want one: real photos make better looks anyway (§ 3); use those.
 
-**Say the cost before generating.** Give the number of images and the estimated credits (or USD) against
-their balance (`vigen.mjs auth status` → `account.credits`), and get a yes. Retakes cost the same again.
+**Say the cost before generating.** Give the number of images and the estimated USD, and get a yes. Retakes cost
+the same again.
 
 ## 2. Models and sizes
 
-| `--model` | good for | sizes | ≈ credits per image (Vigen, 2 references) |
+| `--model` | good for | sizes | ≈ USD per image (2 references) |
 |---|---|---|---|
-| `standard` (default) | looks, up to 4 people references | 1K, 2K, 4K | 22 at 1K, 33 at 2K |
-| `pro` | the hardest likenesses, text in the image | 1K, 2K, 4K | 45 |
-| `lite` | cheap drafts, no references | 1K | 11 |
+| `standard` (default) | looks, up to 4 people references | 1K, 2K, 4K | 0.07 at 1K, 0.10 at 2K |
+| `pro` | the hardest likenesses, text in the image | 1K, 2K, 4K | 0.14 |
+| `lite` | cheap drafts, no references | 1K | 0.03 |
 
 A koi look only needs `--size 1K` (768×1376 at 9:16, about Vigen's ideal 720×1280 avatar frame). Use `2K` when
 the frame is shown large without lipsync (a cover). Standard at 1K is the model for looks; pro is for text in an
@@ -169,12 +163,11 @@ than the user's own koi, a real brand's product or logo, or another creator's fo
 
 | code | meaning, fix |
 |---|---|
-| `NO_GEMINI_KEY` / `INVALID_GEMINI_KEY` | no or bad own key: `auth set-gemini <key>` from aistudio.google.com/apikey, or use `--via vigen` |
-| `INSUFFICIENT_CREDITS` | not enough Vigen credits for the estimate: buy credits (`vigen.mjs checkout credits`) or use their own key |
+| `NO_GEMINI_KEY` / `INVALID_GEMINI_KEY` | no or bad key: `auth set-gemini <key>` from aistudio.google.com/apikey |
+| `VIGEN_IMAGES_UNAVAILABLE` | `--via vigen` from older notes: Vigen doesn't generate images any more; drop the flag and use their key |
 | `IMAGE_NOT_GENERATED` | no image came back (a safety block, or a text answer, quoted in the message): reword the prompt |
 | `IMAGE_REQUEST_REJECTED` | the request was refused (bad size, aspect or image): the message says which |
 | `IMAGE_GENERATION_FAILED` / `GEMINI_RATE_LIMITED` | a temporary failure, already retried: wait a minute and run again |
-| `IMAGE_GENERATION_UNAVAILABLE` | Vigen's image generation is switched off for now: use their own Gemini key |
 | `UNSUPPORTED_MODEL` / `UNSUPPORTED_SIZE` | see the table above |
 
-Other codes (`INVALID_API_KEY`, `NETWORK_ERROR`…) come from the vigen skill: its `references/errors.md`.
+`NETWORK_ERROR`: Gemini couldn't be reached; check the connection and run again.
